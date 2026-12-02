@@ -15,7 +15,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0e1a2b; col
   width: 92px; height: 92px; opacity: .9; }
 #pauseBtn { pointer-events: auto; position: absolute; top: max(10px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right));
   width: 40px; height: 40px; border-radius: 50%; border: 0; background: rgba(0,0,0,.45); color: #fff; font-size: 16px; font-weight: 800; }
-#msg { position: absolute; left: 0; right: 0; top: 26%; text-align: center; font-size: 64px; font-weight: 900;
+#msg { position: fixed; pointer-events: none; z-index: 4; left: 0; right: 0; top: 26%; text-align: center; font-size: 64px; font-weight: 900;
   text-shadow: 0 4px 16px rgba(0,0,0,.6); color: #fff; opacity: 0; transition: opacity .2s; }
 #msg.on { opacity: 1; }
 #msg.small { font-size: 34px; }
@@ -109,7 +109,41 @@ button { font: inherit; cursor: pointer; }
 .name-row input { flex: 1; min-width: 0; font: inherit; font-size: 15px; padding: 10px; border-radius: 12px; border: 2px solid #d5dbe5; }
 .card .name-row button { width: auto; margin: 0; white-space: nowrap; background: #1d2433; color: #fff; font-size: 14px; }
 
-#lights { position: absolute; left: 50%; top: 16%; transform: translateX(-50%); display: flex; gap: 10px;
+#lights { position: fixed; z-index: 4; left: 50%; top: 16%; transform: translateX(-50%); display: flex; gap: 10px;
   background: #111; padding: 10px 14px; border-radius: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.5); }
 #lights i { width: 30px; height: 30px; border-radius: 50%; background: #3a1010; display: block; }
 #lights i.on { background: #ff2a1a; box-shadow: 0 0 16px #ff2a1a; }
+
+/* ---- 여럿이 ---- */
+.card button.sec.party { background: #1f8fff; color: #fff; }
+.party-card { display: flex; gap: 18px; width: min(760px, 100%); text-align: left; }
+.pc-left { flex: 0 0 42%; text-align: center; }
+.pc-right { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+.qr { background: #fff; border-radius: 12px; padding: 4px; margin: 6px auto; width: min(220px, 100%); aspect-ratio: 1; display: flex; align-items: center; justify-content: center; color: #8a93a3; font-size: 13px; }
+.qr svg { width: 100%; height: 100%; }
+.pcode { font-size: 15px; color: #5b6475; }
+.pcode b { font-size: 30px; letter-spacing: 4px; color: #1d2433; }
+.plist { display: grid; gap: 6px; min-height: 120px; }
+.plist .pl { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 12px; background: #f4f6fa; font-weight: 800; }
+.plist .pl i { width: 18px; height: 18px; border-radius: 50%; flex: none; }
+.plist .pl .lk { margin-left: auto; font-size: 12px; font-weight: 700; color: #8a93a3; }
+.plist .pl .lk.ok { color: #1a9e4a; }
+.plist .pl button.kick { width: auto; margin: 0; padding: 2px 8px; font-size: 13px; background: transparent; color: #8a93a3; }
+.plist .empty { color: #8a93a3; font-size: 14px; padding: 8px 4px; }
+.card button.primary:disabled { opacity: .4; }
+@media (max-width: 600px) { .party-card { flex-direction: column; } .pc-left { flex: none; } }
+
+#pv { position: fixed; inset: 0; pointer-events: none; }
+.pvbox { position: absolute; display: none; }
+.pvbox .tag { position: absolute; top: 8px; left: 10px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.pvbox .nm { padding: 4px 12px; border-radius: 999px; font-weight: 900; font-size: 15px; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.4); }
+.pvbox .ps { background: #ffcc00; color: #1d2433; padding: 3px 10px; border-radius: 999px; font-weight: 900; font-size: 18px; }
+.pvbox .lp { background: rgba(0,0,0,.5); padding: 4px 10px; border-radius: 999px; font-weight: 700; font-size: 14px; font-variant-numeric: tabular-nums; }
+.pvbox .spd { position: absolute; right: 12px; bottom: 10px; font-size: 30px; font-weight: 900; text-shadow: 0 2px 8px rgba(0,0,0,.6); font-variant-numeric: tabular-nums; }
+.pvbox .spd small { font-size: 13px; }
+.pvbox .warn { position: absolute; left: 50%; top: 40%; transform: translateX(-50%); background: rgba(210,60,40,.85); padding: 6px 14px; border-radius: 999px; font-weight: 900; display: none; }
+.pvbox .warn.on { display: block; }
+.pvbox .fin { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; font-size: 40px; font-weight: 900; background: rgba(0,0,0,.35); text-shadow: 0 3px 12px rgba(0,0,0,.6); }
+.pvbox .fin.on { display: flex; }
+#pmini { position: absolute; width: 110px; height: 110px; left: 50%; top: 6px; transform: translateX(-50%); }
+#pStop { pointer-events: auto; position: absolute; right: 10px; top: 10px; border: 0; border-radius: 999px; background: rgba(0,0,0,.5); color: #fff; font: inherit; font-weight: 800; font-size: 13px; padding: 6px 12px; }

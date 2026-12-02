@@ -333,7 +333,7 @@ function makeCarMesh(color, ghost = false) {
 }
 
 /* ---------------- 미니맵 ---------------- */
-const mini = $('mini'), mctx = mini.getContext('2d');
+const mini = $('mini'), miniCtx = mini.getContext('2d');
 let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
 for (const p of P) { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minZ = Math.min(minZ, p.z); maxZ = Math.max(maxZ, p.z); }
 const msc = 170 / Math.max(maxX - minX, maxZ - minZ);
@@ -346,7 +346,7 @@ const miniBase = document.createElement('canvas'); miniBase.width = miniBase.hei
   c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 6; c.stroke();
   c.fillStyle = '#111'; c.fillRect(mx(P[0].x) - 6, mz(P[0].z) - 2, 12, 4);
 }
-function drawMini(dots) {
+function drawMini(dots, mctx = miniCtx) {
   mctx.clearRect(0, 0, 200, 200); mctx.drawImage(miniBase, 0, 0);
   for (const d of dots) {
     mctx.globalAlpha = d.a ?? 1;
@@ -611,6 +611,7 @@ function collide(list) {
       const back = a.prog < b.prog ? a : b, front = back === a ? b : a;
       if (back.v > front.v) { const dv = back.v - front.v; back.v -= dv * 0.6; front.v += dv * 0.25; }
       if (a.me || b.me) bumpT = 0.2;
+      a.bumpT = b.bumpT = 0.2;
     }
   }
 }
@@ -656,7 +657,7 @@ const fmt = (t) => { if (t == null || !isFinite(t)) return '--'; const m = Math.
 const FAST = new URLSearchParams(location.search).has('fast');
 
 function showOnly(id) {
-  for (const k of ['home', 'calib', 'pause', 'result', 'board']) $(k).classList.toggle('hide', k !== id);
+  for (const k of ['home', 'calib', 'pause', 'result', 'board', 'party']) $(k).classList.toggle('hide', k !== id);
 }
 function setMsg(text, ms = 1200, small = false) {
   const m = $('msg'); m.textContent = text; m.classList.toggle('small', small); m.classList.add('on');
@@ -759,7 +760,7 @@ function startLights() {
     setTimeout(() => {
       dots.forEach((d) => d.classList.remove('on'));
       beep(880, 0.35, 0.15); buzz(90, true);
-      state = 'race'; raceT = 0; setMsg('출발!', 900);
+      state = 'race'; raceT = 0; setMsg('출발!', 900); if (mode === 'party') partyGo();
       setTimeout(() => L.classList.add('hide'), 700);
     }, FAST ? 10 : 500 + Math.random() * 900);
   }, stepMs);
@@ -871,6 +872,8 @@ function goHome() {
   state = 'home'; mode = 'tt'; cars = [me]; placeCar(me, 8, 0, true); ghost = null;
   $('hud').classList.add('hide'); $('pedals').classList.add('hide'); $('lights').classList.add('hide');
   for (const a of aiMeshes) a.visible = false; ghostMesh.visible = false;
+  $('pv').classList.add('hide'); cockpit.visible = true;
+  for (const m of [...pMeshes, ...pAiMeshes]) m.visible = false;
   refreshHome(); showOnly('home');
 }
 $('ttBtn').onclick = async () => { unlockAudio(); await askSensors(); startTT(); };
@@ -954,7 +957,7 @@ let myCtl = { gas: false, brake: false };
 const coolBrain = aiBrain(0.55, 0);
 function step(dt) {
   if (!gotMotion) keyboardTilt(dt);
-  const driving = state === 'race' || (state === 'done' && mode === 'race');
+  const driving = state === 'race' || (state === 'done' && (mode === 'race' || mode === 'party'));
   const userDrive = state === 'race' && !me.done;
   const s = steerInput();
   me.steer = s;
@@ -972,10 +975,18 @@ function step(dt) {
       if (c.me) {
         if (me.done) { me.ai = me.ai || coolBrain; ctl = aiControl(me, h, cars); }
         else ctl = { gas: gasOn, brake: brakeOn, s };
+      } else if (c.human) {
+        if (c.done || state !== 'race') { c.ai = c.ai || aiBrain(0.55, 0); ctl = aiControl(c, h, cars); }
+        else ctl = { gas: !!c.pe.pin.g, brake: !!c.pe.pin.b, s: clamp(+c.pe.pin.s || 0, -1, 1) };
       } else ctl = aiControl(c, h, cars);
       const { prev, cur } = physics(c, h, ctl.gas, ctl.brake, ctl.s);
       const ev = lapCheck(c, prev, cur, raceT + h);
-      if (!c.me) {
+      if (c.human) {
+        if (ev === 'lap' && state === 'race') partyLap(c, raceT + h);
+        c.offT = state === 'race' && !c.done && Math.abs(c.lat) > HALF + CURB ? c.offT + h : 0;
+        if (c.offT > AUTO_BACK) backToRoad(c, true);
+      } else if (!c.me) {
+        if (ev === 'lap' && mode === 'party' && c.laps.length >= pLaps && !c.done) { c.done = true; c.finishT = raceT + h; }
         if (ev === 'lap' && mode === 'race' && c.laps.length >= RACE_LAPS && !c.done) { c.done = true; c.finishT = raceT + h; }
         c.offT = Math.abs(c.lat) > HALF + CURB ? c.offT + h : 0;
         if (c.offT > 3) backToRoad(c, true);
@@ -983,7 +994,7 @@ function step(dt) {
     }
     if (cars.length > 1) collide(cars);
     raceT += h;
-    if (state !== 'race' && !(state === 'done' && mode === 'race')) break;
+    if (state !== 'race' && !(state === 'done' && (mode === 'race' || mode === 'party'))) break;
   }
   // 유령 기록 (0.1초마다)
   if (mode !== 'race' && me.crossed && state === 'race') {
@@ -1002,6 +1013,231 @@ function step(dt) {
   return myCtl;
 }
 
+/* ---------------- 여럿이: 큰 화면 + 폰 핸들 ---------------- */
+const P_COLORS = ['#e8402a', '#1f8fff', '#22b35a', '#ffb300'];
+const P_AI = [{ name: '은빛', color: '#b8c0c8' }, { name: '하양', color: '#f4f4f4' }, { name: '분홍', color: '#ff7ac8' }, { name: '보라', color: '#7a4fd8' }];
+const pMeshes = P_COLORS.map((c) => makeCarMesh(c));
+const pAiMeshes = P_AI.map((a) => makeCarMesh(a.color));
+const pCams = P_COLORS.map(() => new THREE.PerspectiveCamera(62, 1, 0.1, 2700));
+const topCam = new THREE.PerspectiveCamera(50, 1, 1, 3000);
+const pBoxes = [...document.querySelectorAll('#pv .pvbox')];
+const pminiCtx = $('pmini').getContext('2d');
+let net = null;
+const players = new Map(); // uid → { uid, name, slot, color, link, pin, goSeen, bkSeen, car }
+let pLaps = store.get('hr-plaps', 3), pAiN = store.get('hr-pai', 2);
+let pStT = 0;
+
+function setTag(mesh, name, color) {
+  if (mesh.userData.tag) { mesh.remove(mesh.userData.tag); mesh.userData.tag.material.map.dispose(); }
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+  const g = c.getContext('2d');
+  g.fillStyle = color; g.beginPath(); if (g.roundRect) g.roundRect(4, 4, 248, 56, 28); else g.rect(4, 4, 248, 56); g.fill();
+  g.lineWidth = 4; g.strokeStyle = '#fff'; g.stroke();
+  g.fillStyle = '#fff'; g.font = 'bold 34px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(name, 128, 34);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false }));
+  sp.scale.set(2.8, 0.7, 1); sp.position.y = 2.2; sp.renderOrder = 10;
+  mesh.add(sp); mesh.userData.tag = sp;
+}
+
+async function openParty() {
+  state = 'plobby'; mode = 'tt';
+  showOnly('party'); pRenderLobby();
+  if (net) { pShowCode(); return; }
+  $('pQr').textContent = '방 만드는 중…';
+  try {
+    const m = await import('./net.js');
+    net = await m.hostRoom({ onJoin: pJoin, onLeave: pLeave, onInput: pInput, onLink: pLink });
+    pShowCode();
+  } catch { $('pQr').textContent = '방을 만들 수 없어요 (인터넷·Firebase 규칙 확인)'; }
+}
+function pShowCode() {
+  $('pCode').textContent = net.code;
+  const base = location.href.split('#')[0].replace(/[^/]*$/, '');
+  const test = new URLSearchParams(location.search).has('test') ? '&test=1' : '';
+  const url = `${base}controller.html?room=${net.code}${test}`;
+  $('pUrl').textContent = `${base.replace(/^https?:\/\//, '')}controller.html`;
+  if (window.qrcode) { const qr = window.qrcode(0, 'M'); qr.addData(url); qr.make(); $('pQr').innerHTML = qr.createSvgTag({ cellSize: 8, margin: 2, scalable: true }); }
+  else $('pQr').textContent = url;
+  window.__partyUrl = url;
+}
+function pRenderLobby() {
+  const list = [...players.values()].sort((a, b) => a.slot - b.slot);
+  $('pList').innerHTML = list.length ? list.map((e) => `<div class="pl"><i style="background:${e.color}"></i>${esc(e.name)}
+    <span class="lk${e.link === 'relay' ? '' : ' ok'}">${e.link === 'direct' ? '빠른 연결' : e.link === 'test' ? '테스트' : '보통 연결'}</span>
+    <button class="kick" data-u="${esc(e.uid)}" aria-label="내보내기">✕</button></div>`).join('')
+    : '<div class="empty">아직 아무도 없어요. 폰으로 QR을 찍어 주세요 (최대 4명)</div>';
+  for (const b of $('pList').querySelectorAll('.kick')) b.onclick = () => { net?.kick(b.dataset.u); pLeave(b.dataset.u); };
+  $('pGo').disabled = !list.length;
+  for (const b of $('pLapSeg').querySelectorAll('button')) b.classList.toggle('on', +b.dataset.v === pLaps);
+  for (const b of $('pAiSeg').querySelectorAll('button')) b.classList.toggle('on', +b.dataset.v === pAiN);
+  for (const b of $('pDiffSeg').querySelectorAll('button')) b.classList.toggle('on', +b.dataset.d === diff);
+}
+function pJoin(p) {
+  let e = players.get(p.uid);
+  if (!e) {
+    const used = new Set([...players.values()].map((x) => x.slot));
+    let slot = 0; while (used.has(slot)) slot++;
+    if (slot >= 4) { net.kick(p.uid); return; }
+    e = { uid: p.uid, name: p.name, slot, color: P_COLORS[slot], link: 'relay', pin: { s: 0, g: 0, b: 0 }, goSeen: null, bkSeen: null, car: null };
+    players.set(p.uid, e);
+  } else e.name = p.name;
+  net.send(p.uid, { t: 'hi', color: e.color, slot: e.slot });
+  pRenderLobby();
+}
+function pLeave(uid) {
+  const e = players.get(uid); if (!e) return;
+  players.delete(uid);
+  if (e.car) { e.car.mesh.visible = false; cars = cars.filter((c) => c !== e.car); }
+  pRenderLobby();
+  if (mode === 'party' && !cars.some((c) => c.human)) partyLobby();
+}
+function pLink(uid, kind) { const e = players.get(uid); if (e) { e.link = kind; pRenderLobby(); } }
+function pInput(uid, m) {
+  const e = players.get(uid); if (!e || !m || m.t !== 'in') return;
+  e.pin = m;
+  if (e.goSeen == null) { e.goSeen = m.go; e.bkSeen = m.bk; return; }
+  if (m.go !== e.goSeen) { e.goSeen = m.go; if (state === 'plobby' || (mode === 'party' && state === 'done')) startParty(); }
+  if (m.bk !== e.bkSeen) { e.bkSeen = m.bk; if (mode === 'party' && state === 'race' && e.car && !e.car.done) backToRoad(e.car, false); }
+}
+
+function startParty() {
+  if (!players.size) return;
+  mode = 'party'; raceT = 0; ghost = null; newBestThisRun = false;
+  for (const m of [...pMeshes, ...pAiMeshes, ...aiMeshes]) m.visible = false;
+  const humans = [...players.values()].sort(() => Math.random() - 0.5).map((e) => {
+    const c = newCar({ name: e.name, color: e.color, human: true, uid: e.uid, pe: e, mesh: pMeshes[e.slot] });
+    e.car = c; setTag(c.mesh, e.name, e.color); return c;
+  });
+  const [lo, hi] = DIFF[diff], ai = [];
+  for (let i = 0; i < pAiN; i++) ai.push(newCar({ ...P_AI[i], mesh: pAiMeshes[i], ai: aiBrain(lo + ((hi - lo) * (i + Math.random() * 0.8)) / Math.max(1, pAiN), 0) }));
+  cars = [...ai, ...humans]; // 컴퓨터 차가 앞에서 출발 → 사람이 따라잡기
+  cars.forEach((c, k) => {
+    placeCar(c, 10 + k * 7, k % 2 ? 3.4 : -3.4, false);
+    if (c.ai) { c.ai.lane = c.ai.base = c.lat; }
+    c.bumpT = 0; c.lastGear = 1; c.camH = c.h; c.hz = 0; c.mesh.visible = true;
+  });
+  cockpit.visible = false;
+  showOnly(null); $('hud').classList.add('hide'); $('pedals').classList.add('hide'); $('pv').classList.remove('hide');
+  for (const b of pBoxes) b.innerHTML = '<div class="tag"><span class="nm"></span><span class="ps"></span><span class="lp"></span></div><div class="spd"></div><div class="warn"></div><div class="fin"></div>';
+  for (const c of humans) net.send(c.uid, { t: 'calib' });
+  state = 'calib';
+  setMsg('폰을 핸들처럼 똑바로 잡아요', FAST ? 100 : 2400, true);
+  setTimeout(() => { if (mode === 'party' && state === 'calib') startLights(); }, FAST ? 60 : 2600);
+}
+function partyGo() { for (const c of cars) if (c.human) net?.send(c.uid, { t: 'go' }); }
+function partyLap(c, t) {
+  if (c.laps.length >= pLaps && !c.done) {
+    c.done = true; c.finishT = t;
+    net?.send(c.uid, { t: 'bz', ms: 150 });
+    if (cars.filter((x) => x.human).every((x) => x.done)) setTimeout(partyDone, FAST ? 0 : 1500);
+  } else net?.send(c.uid, { t: 'bz', ms: 60 });
+}
+function partyDone() {
+  if (mode !== 'party' || state !== 'race') return;
+  state = 'done';
+  const order = cars.map((c) => {
+    let t = c.finishT;
+    if (!c.done) t = raceT + ((pLaps * N - c.prog) * SEG) / Math.max(c.v, 25);
+    return { c, t };
+  }).sort((a, b) => a.t - b.t);
+  order.forEach((o, i) => { if (o.c.human) net?.send(o.c.uid, { t: 'res', p: i + 1, time: fmt(o.t) }); });
+  const win = order[0].c;
+  openResult({
+    title: win.human ? `🏆 ${win.name} 우승!` : '🏁 결과', time: fmt(order[0].t), sub: `${pLaps}바퀴 · 컴퓨터 ${pAiN}대 · ${DIFF_NAME[diff]}`,
+    rows: order.map((o, i) => ({ rk: i + 1, name: o.c.name + (o.c.human ? '' : ' (컴퓨터)'), color: o.c.color, val: fmt(o.t), gap: i ? `+${(o.t - order[0].t).toFixed(2)}` : '', me: o.c.human })),
+    main: ['🏁 한 판 더', startParty], alt: ['대기실로', partyLobby],
+  });
+}
+function partyLobby() {
+  state = 'plobby'; mode = 'tt';
+  $('pv').classList.add('hide'); $('lights').classList.add('hide'); cockpit.visible = true;
+  for (const m of [...pMeshes, ...pAiMeshes]) m.visible = false;
+  for (const e of players.values()) { e.car = null; net?.send(e.uid, { t: 'lobby' }); }
+  cars = [me]; placeCar(me, 8, 0, true);
+  showOnly('party'); pRenderLobby();
+}
+
+function pLayout(n, W, H) {
+  if (n <= 1) return [{ x: 0, y: 0, w: W, h: H }];
+  if (n === 2) return [{ x: 0, y: 0, w: W / 2, h: H }, { x: W / 2, y: 0, w: W / 2, h: H }];
+  return [{ x: 0, y: 0, w: W / 2, h: H / 2 }, { x: W / 2, y: 0, w: W / 2, h: H / 2 }, { x: 0, y: H / 2, w: W / 2, h: H / 2 }, { x: W / 2, y: H / 2, w: W / 2, h: H / 2 }];
+}
+function partyFrame(dt) {
+  engineSound(0, 0, false);
+  const humans = cars.filter((c) => c.human).sort((a, b) => a.pe.slot - b.pe.slot);
+  for (const c of cars) if (c.mesh) { c.mesh.position.set(c.x, 0, c.z); c.mesh.rotation.y = c.h; }
+  scene.userData.sky.position.set(CX, 0, CZ);
+  const W = innerWidth, H = innerHeight, rects = pLayout(humans.length, W, H);
+  renderer.setScissorTest(true);
+  humans.forEach((c, i) => {
+    const r = rects[i], cam = pCams[c.pe.slot];
+    c.camH += wrap(c.h - c.camH) * Math.min(1, dt * 5);
+    const fx = -Math.sin(c.camH), fz = -Math.cos(c.camH), back = 7.5 + c.v * 0.03;
+    cam.position.set(c.x - fx * back, 3.0, c.z - fz * back);
+    cam.lookAt(c.x + fx * 10, 1.0, c.z + fz * 10);
+    cam.aspect = r.w / r.h; cam.fov = 60 + Math.min(10, c.v * 0.15); cam.updateProjectionMatrix();
+    const y = H - r.y - r.h;
+    renderer.setViewport(r.x, y, r.w, r.h); renderer.setScissor(r.x, y, r.w, r.h);
+    const tag = c.mesh.userData.tag; if (tag) tag.visible = false; // 내 화면에서는 내 이름표 숨김
+    renderer.render(scene, cam);
+    if (tag) tag.visible = true;
+  });
+  // 3명이면 남은 칸에 위에서 본 화면
+  if (humans.length === 3) {
+    const r = rects[3]; topCam.aspect = r.w / r.h; topCam.position.set(CX, 520, CZ + 40); topCam.lookAt(CX, 0, CZ); topCam.updateProjectionMatrix();
+    renderer.setViewport(r.x, 0, r.w, r.h); renderer.setScissor(r.x, 0, r.w, r.h); renderer.render(scene, topCam);
+  }
+  renderer.setScissorTest(false); renderer.setViewport(0, 0, W, H);
+  if (!humans.length) renderer.render(scene, camera);
+
+  // 칸마다 이름·순위·속도
+  pStT -= dt;
+  const slow = pStT <= 0; if (slow) pStT = 1 / 6;
+  pBoxes.forEach((b, i) => {
+    const c = humans[i];
+    if (!c) { b.style.display = 'none'; return; }
+    const r = rects[i];
+    b.style.display = 'block'; b.style.left = r.x + 'px'; b.style.top = r.y + 'px'; b.style.width = r.w + 'px'; b.style.height = r.h + 'px';
+    const pos = positionOf(c), lap = Math.min(c.laps.length + 1, pLaps);
+    const dot = -Math.sin(c.h) * T[c.idx].x + -Math.cos(c.h) * T[c.idx].z;
+    const wrong = state === 'race' && c.v > 2 && dot < -0.3, off = c.offT > 0.6;
+    b.querySelector('.nm').textContent = c.name; b.querySelector('.nm').style.background = c.color;
+    b.querySelector('.ps').textContent = `P${pos}/${cars.length}`;
+    b.querySelector('.lp').textContent = `랩 ${lap}/${pLaps}`;
+    b.querySelector('.spd').innerHTML = `${Math.round(c.v * 3.6)}<small> km/h</small>`;
+    const w = b.querySelector('.warn'); w.classList.toggle('on', wrong || off); w.textContent = wrong ? '↩ 반대 방향!' : `풀밭! ${Math.max(1, Math.ceil(AUTO_BACK - c.offT))}초 뒤 자동 복귀`;
+    const f = b.querySelector('.fin'); f.classList.toggle('on', c.done); if (c.done) f.textContent = `🏁 ${pos}위`;
+    // 폰으로: 상태(초당 6번), 진동
+    if (slow) net?.send(c.uid, { t: 'st', p: pos, n: cars.length, lap, laps: pLaps, v: Math.round(c.v * 3.6), off, wrong, state });
+    if (state === 'race' && !c.done) {
+      const g = gearOf(c.v), onCurb = !off && Math.abs(c.lat) > HALF && Math.abs(c.lat) <= HALF + CURB;
+      let ms = 0;
+      if (c.bumpT > 0) { ms = 70; c.bumpT = 0; }
+      else if (g !== c.lastGear) ms = 14;
+      else if (Math.abs(c.lat) > HALF + CURB && c.v > 3) ms = 28;
+      else if (onCurb && c.v > 8) ms = 12;
+      c.lastGear = g;
+      const now = performance.now();
+      if (ms && now - c.hz > (ms >= 60 ? 0 : 90)) { c.hz = now; net?.send(c.uid, { t: 'bz', ms }); }
+    }
+  });
+  // 작은 지도
+  const pm = $('pmini');
+  pm.style.display = humans.length === 3 ? 'none' : 'block';
+  if (humans.length === 4) { pm.style.top = `calc(50% - 55px)`; } else pm.style.top = '6px';
+  if (slow) drawMini(cars.map((c) => ({ x: c.x, z: c.z, r: c.human ? 9 : 6, c: c.color })), pminiCtx);
+}
+
+$('partyBtn').onclick = () => { unlockAudio(); openParty(); };
+$('pGo').onclick = () => startParty();
+$('pStop').onclick = () => { if (mode === 'party') partyLobby(); };
+$('pClose').onclick = () => { net?.close(); net = null; players.clear(); goHome(); };
+for (const b of $('pLapSeg').querySelectorAll('button')) b.onclick = () => { pLaps = +b.dataset.v; store.set('hr-plaps', pLaps); pRenderLobby(); };
+for (const b of $('pAiSeg').querySelectorAll('button')) b.onclick = () => { pAiN = +b.dataset.v; store.set('hr-pai', pAiN); pRenderLobby(); };
+for (const b of $('pDiffSeg').querySelectorAll('button')) b.onclick = () => { diff = +b.dataset.d; store.set('hr-diff', diff); pRenderLobby(); refreshHome(); };
+addEventListener('pagehide', () => { try { net?.close(); } catch {} });
+
 /* ---------------- 루프 ---------------- */
 let last = performance.now(), gaugeT = 0, miniT = 0, deltaT = 0, lastGear = 1, mirrorFlip = 0;
 function resize() {
@@ -1017,6 +1253,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   const { gas: gasOn, brake: brakeOn } = step(dt);
+  if (mode === 'party') { partyFrame(dt); return; }
 
   // 내 차 시점
   rig.position.set(me.x, 0, me.z); rig.rotation.y = me.h;
@@ -1097,7 +1334,7 @@ requestAnimationFrame(frame);
 window.__game = {
   me, get cars() { return cars; }, get state() { return state; }, get mode() { return mode; }, get ghost() { return ghost; },
   get raceT() { return raceT; }, P, T, R, N, VT, ghostMesh, camera, renderer, scene,
-  setTilt(t) { tilt = t; }, setState(s) { state = s; }, startTT, startQuali, startFinal, goHome,
+  setTilt(t) { tilt = t; }, setState(s) { state = s; }, startTT, startQuali, startFinal, goHome, openParty, startParty, players, get net() { return net; },
   // 내 차를 자동 운전으로 sec초 진행 (steerFn 없으면 컴퓨터와 같은 운전)
   sim(sec, steerFn, skill = 0.95) {
     const gm = gotMotion; gotMotion = true; const dt = 1 / 60; let t = 0; const brain = aiBrain(skill, 0);

@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0e1a2b">
+<title>폰 핸들</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  body { background: #0e1a2b; }
+  .card input.big { width: 100%; font: inherit; font-size: 18px; padding: 12px; border-radius: 12px; border: 2px solid #d5dbe5; margin-top: 8px; text-align: center; }
+  .card input.code { font-size: 28px; letter-spacing: 8px; font-weight: 900; }
+  .chip { display: inline-flex; align-items: center; gap: 8px; font-size: 22px; font-weight: 900; padding: 8px 18px; border-radius: 999px; color: #fff; }
+  .link { font-size: 13px; color: #5b6475; margin-top: 6px; }
+  .link b.ok { color: #1a9e4a; } .link b.slow { color: #d98200; }
+  .err { color: #d0321f; font-size: 14px; margin-top: 8px; min-height: 1em; }
+
+  #drive { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+  #drive .pedal { top: 0; width: 30%; }
+  #drive .pedal span { font-size: 18px; padding: 18px 20px; }
+  .mid { position: relative; z-index: 2; text-align: center; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .mid .me { font-size: 15px; font-weight: 900; padding: 4px 14px; border-radius: 999px; }
+  .mid .pos { font-size: 46px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+  .mid .sub { font-size: 15px; color: #c9d1de; font-variant-numeric: tabular-nums; }
+  .wheelBox { width: 150px; height: 150px; position: relative; }
+  .wheelBox svg { width: 100%; height: 100%; transition: transform .05s linear; }
+  .bar { width: 200px; height: 10px; border-radius: 6px; background: rgba(255,255,255,.15); position: relative; }
+  .bar i { position: absolute; top: -3px; width: 16px; height: 16px; border-radius: 50%; background: #ffcc00; left: 92px; }
+  .status { font-size: 14px; font-weight: 800; min-height: 20px; }
+  .status.warn { color: #ffb020; }
+  #cBack { pointer-events: auto; position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+    border: 3px solid #fff; border-radius: 999px; background: #1f8fff; color: #fff; font: inherit; font-size: 17px; font-weight: 900; padding: 10px 22px; z-index: 3; }
+  #cRecenter { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 3;
+    border: 0; border-radius: 999px; background: rgba(255,255,255,.14); color: #fff; font: inherit; font-size: 13px; font-weight: 700; padding: 6px 12px; }
+  #cCalib { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: rgba(8,14,26,.88); text-align: center; gap: 6px; font-size: 20px; font-weight: 800; }
+  #cCalib .count { color: #ffcc00; font-size: 80px; }
+</style>
+</head>
+<body>
+
+<!-- 참가 -->
+<div id="joinV" class="card-wrap">
+  <div class="card">
+    <h1>📱 폰 핸들</h1>
+    <p class="sub">큰 화면에 보이는 방 번호와 내 이름을 넣어 주세요</p>
+    <input id="codeIn" class="big code" inputmode="numeric" maxlength="4" placeholder="방 번호">
+    <input id="nameIn" class="big" maxlength="12" placeholder="내 이름">
+    <button id="joinBtn" class="primary">참가하기</button>
+    <div id="joinErr" class="err"></div>
+  </div>
+</div>
+
+<!-- 대기 -->
+<div id="lobbyV" class="card-wrap hide">
+  <div class="card">
+    <div id="lChip" class="chip">●</div>
+    <div id="lLink" class="link"></div>
+    <h2 style="margin-top:12px" id="lTitle">큰 화면에 내 차가 생겼어요!</h2>
+    <p class="sub" id="lSub">모두 들어오면 <b>출발</b>을 눌러요. 폰은 가로로 잡아요.</p>
+    <button id="goBtn" class="primary">🏁 출발!</button>
+    <button id="leaveBtn" class="ghost">나가기</button>
+  </div>
+</div>
+
+<!-- 운전 -->
+<div id="drive" class="hide">
+  <div class="pedal" id="brake"><span>브레이크</span></div>
+  <div class="pedal" id="gas"><span>가속</span></div>
+  <button id="cRecenter" type="button">⟲ 핸들 가운데 맞추기</button>
+  <div class="mid">
+    <div class="me" id="dMe">나</div>
+    <div class="pos" id="dPos">P-</div>
+    <div class="sub" id="dSub">랩 -/-</div>
+    <div class="wheelBox"><svg id="wheel" viewBox="-100 -100 200 200">
+      <circle r="86" fill="none" stroke="#e8ecf2" stroke-width="18"/>
+      <circle r="24" fill="#e8ecf2"/>
+      <rect x="-86" y="-8" width="62" height="16" fill="#e8ecf2"/><rect x="24" y="-8" width="62" height="16" fill="#e8ecf2"/>
+      <rect x="-8" y="24" width="16" height="62" fill="#e8ecf2"/>
+      <rect x="-6" y="-100" width="12" height="20" fill="#ffcc00"/>
+    </svg></div>
+    <div class="bar"><i id="barDot"></i></div>
+    <div class="status" id="dStatus"></div>
+  </div>
+  <button id="cBack" class="hide" type="button">🔄 도로로</button>
+</div>
+
+<div id="cCalib" class="hide"><div>폰을 핸들처럼 똑바로 잡아요</div><div class="count" id="cCount">3</div></div>
+<div id="rotate" class="hide"><div>📱↻<br>폰을 <b>가로</b>로 돌려 주세요</div></div>
+
+<script type="module" src="controller.js"></script>
+</body>
+</html>

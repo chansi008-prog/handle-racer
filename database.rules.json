@@ -96,6 +96,29 @@
           ".write": "auth != null && auth.uid === $uid",
           ".validate": "newData.hasChildren(['t','p']) && newData.child('t').isNumber() && newData.child('p').isString() && newData.child('p').val().length <= 40000"
         }
+      },
+      "rooms": {
+        "$code": {
+          ".read": "auth != null",
+          ".write": "auth != null && ((!data.exists() && newData.child('meta/host').val() === auth.uid) || (data.exists() && data.child('meta/host').val() === auth.uid) || (data.exists() && !newData.exists() && data.child('meta/created').val() < now - 86400000))",
+          ".validate": "$code.matches(/^[0-9]{4}$/)",
+          "players": {
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid && root.child('hr/rooms/'+$code+'/meta').exists()",
+              ".validate": "!newData.exists() || (newData.child('name').isString() && newData.child('name').val().length >= 1 && newData.child('name').val().length <= 12)"
+            }
+          },
+          "sig": {
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid"
+            }
+          },
+          "in": {
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid"
+            }
+          }
+        }
       }
     }
   }

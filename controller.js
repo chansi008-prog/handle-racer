@@ -1,0 +1,141 @@
+// 폰 핸들: 기울기·페달을 큰 화면으로 보내고, 순위·진동을 받는다
+import { joinRoom } from './net.js';
+
+const $ = (id) => document.getElementById(id);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+const qs = new URLSearchParams(location.search);
+$('codeIn').value = qs.get('room') || '';
+$('nameIn').value = store.get('hr-name', '');
+if ($('codeIn').value) $('nameIn').focus();
+
+function show(id) { for (const k of ['joinV', 'lobbyV', 'drive']) $(k).classList.toggle('hide', k !== id); checkRotate(); }
+
+/* ---- 기울기 핸들 ---- */
+let gotMotion = false, rawAngle = 0, neutral = null, tilt = 0;
+const sensDeg = store.get('hr-sens', 35), invert = store.get('hr-invert', false);
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+addEventListener('devicemotion', (e) => {
+  const g = e.accelerationIncludingGravity;
+  if (!g || g.x == null || g.y == null || Math.hypot(g.x, g.y) < 2.5) return;
+  gotMotion = true; rawAngle = Math.atan2(g.x, g.y);
+  if (neutral == null) neutral = rawAngle;
+  tilt += (wrap(neutral - rawAngle) * (invert ? -1 : 1) - tilt) * 0.45;
+});
+const keys = {};
+addEventListener('keydown', (e) => { keys[e.key] = true; });
+addEventListener('keyup', (e) => { keys[e.key] = false; });
+function steer() {
+  const max = (sensDeg * Math.PI) / 180;
+  if (!gotMotion) { // 컴퓨터 시험용: 방향키
+    const t = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0);
+    tilt += ((t * max) - tilt) * 0.25;
+  }
+  let s = Math.abs(tilt) < 0.025 ? 0 : Math.max(-1, Math.min(1, tilt / max));
+  return Math.sign(s) * Math.pow(Math.abs(s), 1.25);
+}
+
+const pedal = { gas: false, brake: false };
+for (const [id, k] of [['gas', 'gas'], ['brake', 'brake']]) {
+  const el = $(id), ids = new Set();
+  const upd = () => { pedal[k] = ids.size > 0; el.classList.toggle('on', pedal[k]); };
+  el.addEventListener('pointerdown', (e) => { ids.add(e.pointerId); el.setPointerCapture?.(e.pointerId); upd(); });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(ev, (e) => { ids.delete(e.pointerId); upd(); });
+  el.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+
+/* ---- 진동 ---- */
+const vibOn = store.get('hr-vib', true);
+const canVib = typeof navigator.vibrate === 'function';
+let lastBuzz = 0, iosSw = null;
+function buzz(ms) {
+  if (!vibOn) return;
+  if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+  const now = performance.now(); if (now - lastBuzz < (canVib ? 40 : 160)) return; lastBuzz = now;
+  if (canVib) { try { navigator.vibrate(ms); } catch {} return; }
+  try {
+    if (!iosSw) { const l = document.createElement('label'); l.style.cssText = 'position:fixed;left:-200px;opacity:0'; const i = document.createElement('input'); i.type = 'checkbox'; i.setAttribute('switch', ''); l.appendChild(i); document.body.appendChild(l); iosSw = l; }
+    iosSw.click();
+  } catch {}
+}
+
+/* ---- 연결 ---- */
+let conn = null, cnt = { bk: 0, go: 0 }, myColor = '#888', slot = 0, phase = 'join';
+async function prep() {
+  try { if (typeof DeviceMotionEvent?.requestPermission === 'function') await Promise.race([DeviceMotionEvent.requestPermission(), new Promise((r) => setTimeout(r, 8000))]); } catch {}
+  try { const el = document.documentElement; if (el.requestFullscreen && !document.fullscreenElement) el.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape')).catch(() => {}); } catch {}
+  try { navigator.wakeLock?.request('screen').catch(() => {}); } catch {}
+}
+function setLink(kind) {
+  $('lLink').innerHTML = kind === 'direct' ? '연결: <b class="ok">빠른 연결 ✓</b>' : kind === 'test' ? '연결: <b class="ok">테스트</b>' : '연결: <b class="slow">보통 연결 (조금 늦을 수 있어요)</b>';
+}
+$('joinBtn').onclick = async () => {
+  const code = $('codeIn').value.trim(), name = $('nameIn').value.trim().slice(0, 12);
+  if (!/^\d{4}$/.test(code)) { $('joinErr').textContent = '방 번호 4자리를 넣어 주세요'; return; }
+  if (!name) { $('joinErr').textContent = '이름을 넣어 주세요'; $('nameIn').focus(); return; }
+  store.set('hr-name', name);
+  $('joinErr').textContent = '연결하는 중…'; $('joinBtn').disabled = true;
+  await prep();
+  try {
+    conn = await joinRoom(code, name, { onMsg, onLink: (k) => { setLink(k); if (phase === 'join') toLobby(name); }, onFail: (t) => { $('joinErr').textContent = t; $('joinBtn').disabled = false; } });
+    if (!conn) $('joinBtn').disabled = false;
+  } catch { $('joinErr').textContent = '연결할 수 없어요 (인터넷 확인)'; $('joinBtn').disabled = false; }
+};
+function toLobby(name, title, sub) {
+  phase = 'lobby'; show('lobbyV');
+  $('lChip').textContent = name || $('nameIn').value; $('lChip').style.background = myColor;
+  $('lTitle').textContent = title || '큰 화면에 내 차가 생겼어요!';
+  $('lSub').innerHTML = sub || '모두 들어오면 <b>출발</b>을 눌러요. 폰은 가로로 잡아요.';
+}
+$('goBtn').onclick = () => { cnt.go++; buzz(30); };
+$('leaveBtn').onclick = () => { conn?.close(); conn = null; phase = 'join'; $('joinBtn').disabled = false; $('joinErr').textContent = ''; show('joinV'); };
+$('cBack').addEventListener('pointerdown', (e) => { e.preventDefault(); cnt.bk++; buzz(40); });
+$('cRecenter').onclick = () => calib(3);
+
+let calibIv = null;
+function calib(n) {
+  clearInterval(calibIv); $('cCalib').classList.remove('hide'); $('cCount').textContent = n;
+  calibIv = setInterval(() => {
+    n--; if (n > 0) { $('cCount').textContent = n; return; }
+    clearInterval(calibIv); if (gotMotion) { neutral = rawAngle; tilt = 0; } $('cCalib').classList.add('hide');
+  }, 800);
+}
+
+function onMsg(m) {
+  if (!m) return;
+  if (m.t === 'hi') { myColor = m.color; slot = m.slot; if (phase !== 'drive') toLobby(); return; }
+  if (m.t === 'calib') { phase = 'drive'; show('drive'); $('dMe').textContent = $('nameIn').value; $('dMe').style.background = myColor; calib(3); return; }
+  if (m.t === 'st') {
+    $('dPos').textContent = m.p ? `P${m.p}/${m.n}` : 'P-';
+    $('dSub').textContent = `랩 ${m.lap}/${m.laps} · ${m.v} km/h`;
+    const st = $('dStatus');
+    st.textContent = m.wrong ? '↩ 반대 방향!' : m.off ? '풀밭! 도로로 돌아가요' : m.state === 'lights' ? '신호를 기다려요…' : '';
+    st.classList.toggle('warn', !!(m.wrong || m.off));
+    $('cBack').classList.toggle('hide', !(m.off || m.wrong));
+    return;
+  }
+  if (m.t === 'bz') { buzz(m.ms); return; }
+  if (m.t === 'go') { buzz(90); return; }
+  if (m.t === 'res') { buzz(m.p === 1 ? 200 : 80); toLobby(undefined, m.p === 1 ? '🏆 우승!' : `🏁 ${m.p}위`, `기록 ${m.time} · 한 판 더 하려면 <b>출발</b>`); return; }
+  if (m.t === 'lobby') { if (phase === 'drive') toLobby(); return; }
+  if (m.t === 'kicked' || m.t === 'closed') { conn = null; phase = 'join'; show('joinV'); $('joinBtn').disabled = false; $('joinErr').textContent = m.t === 'closed' ? '큰 화면의 방이 닫혔어요' : '방에서 나가게 됐어요'; }
+}
+
+// 1초에 30번 입력 보내기
+setInterval(() => {
+  const s = steer();
+  if (phase === 'drive') {
+    $('barDot').style.left = `${92 + s * 92}px`;
+  }
+  if (!conn) return;
+  conn.send({ t: 'in', s: +s.toFixed(3), g: pedal.gas || !!keys.ArrowUp ? 1 : 0, b: pedal.brake || !!keys.ArrowDown ? 1 : 0, bk: cnt.bk, go: cnt.go });
+}, 33);
+
+function checkRotate() {
+  const portrait = phase === 'drive' && innerHeight > innerWidth && matchMedia('(pointer: coarse)').matches;
+  $('rotate').classList.toggle('hide', !portrait);
+}
+addEventListener('resize', checkRotate);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) try { navigator.wakeLock?.request('screen').catch(() => {}); } catch {} });

@@ -25,9 +25,16 @@
   </div>
   <canvas id="mini" width="200" height="200"></canvas>
   <button id="pauseBtn" type="button" aria-label="일시정지">Ⅱ</button>
-  <div id="msg"></div>
   <button id="backBtn" type="button" class="hide">🔄 도로로 돌아가기</button>
-  <div id="lights" class="hide"><i></i><i></i><i></i><i></i><i></i></div>
+</div>
+<div id="msg"></div>
+<div id="lights" class="hide"><i></i><i></i><i></i><i></i><i></i></div>
+
+<!-- 여럿이: 화면 나눔 표시 -->
+<div id="pv" class="hide">
+  <div class="pvbox"></div><div class="pvbox"></div><div class="pvbox"></div><div class="pvbox"></div>
+  <canvas id="pmini" width="200" height="200"></canvas>
+  <button id="pStop" type="button">■ 그만</button>
 </div>
 
 <!-- 페달 (엄지로 누르기) -->
@@ -53,6 +60,7 @@
       <span>상대 실력</span>
       <button data-d="0">쉬움</button><button data-d="1">보통</button><button data-d="2">어려움</button>
     </div>
+    <button id="partyBtn" class="sec party">📺 큰 화면 + 폰 핸들 (여럿이)</button>
     <button id="boardBtn" class="sec">🏆 한 바퀴 순위표</button>
     <div class="opts">
       <label><input type="checkbox" id="optLevel"> 화면 수평 유지</label>
@@ -119,9 +127,31 @@
   </div>
 </div>
 
+<!-- 여럿이: 대기실 (큰 화면) -->
+<div id="party" class="card-wrap hide">
+  <div class="card wide party-card">
+    <div class="pc-left">
+      <h2>📺 여럿이 달리기</h2>
+      <div id="pQr" class="qr">방 만드는 중…</div>
+      <div class="pcode">방 번호 <b id="pCode">----</b></div>
+      <p class="tiny">폰 <b>기본 카메라</b>로 QR을 찍어요. 안 되면 폰에서<br><span id="pUrl"></span> 를 열고 방 번호를 넣어요</p>
+    </div>
+    <div class="pc-right">
+      <div id="pList" class="plist"></div>
+      <div class="seg" id="pLapSeg"><span>바퀴</span><button data-v="2">2</button><button data-v="3">3</button><button data-v="5">5</button></div>
+      <div class="seg" id="pAiSeg"><span>컴퓨터 차</span><button data-v="0">0</button><button data-v="2">2</button><button data-v="4">4</button></div>
+      <div class="seg" id="pDiffSeg"><span>실력</span><button data-d="0">쉬움</button><button data-d="1">보통</button><button data-d="2">어려움</button></div>
+      <button id="pGo" class="primary" disabled>🏁 출발</button>
+      <p class="tiny">폰에서 <b>출발!</b>을 눌러도 시작해요</p>
+      <button id="pClose" class="ghost">닫기</button>
+    </div>
+  </div>
+</div>
+
 <div id="flash"></div>
 <div id="rotate" class="hide"><div>📱↻<br>폰을 <b>가로</b>로 돌려 주세요</div></div>
 
+<script src="qrcode.min.js"></script>
 <script type="module" src="game.js"></script>
 </body>
 </html>
