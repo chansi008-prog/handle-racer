@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-const VERSION = '1.9'; // 바꿀 때마다 올리기 (index.html, controller.html, controller.js도 같이)
+const VERSION = '2.0'; // 바꿀 때마다 올리기 (index.html, controller.html, controller.js도 같이)
 // 새 버전이 올라왔는데 폰·태블릿이 예전 파일을 기억하고 있으면 한 번 새로 받아온다
 fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then((j) => {
   if (!j?.v || j.v === VERSION) return;
@@ -1370,7 +1370,7 @@ optMusic.onchange = () => { musicOn = optMusic.checked; store.set('hr-music', mu
 optVib.onchange = () => { vibOn = optVib.checked; store.set('hr-vib', vibOn); if (vibOn) buzz(40, true); };
 sens.oninput = () => { sensDeg = +sens.value; store.set('hr-sens', sensDeg); sensLabel(); };
 if (matchMedia('(pointer: coarse)').matches) $('deskHint').classList.add('hide');
-$('ver').textContent = `버전 ${VERSION}`;
+$('ver').textContent = `v${VERSION}`;
 
 function checkRotate() {
   const portrait = innerHeight > innerWidth && matchMedia('(pointer: coarse)').matches;

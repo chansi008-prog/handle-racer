@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#0e1a2b">
 <title>폰 핸들</title>
-<link rel="stylesheet" href="style.css?v=1.9">
+<link rel="stylesheet" href="style.css?v=2.0">
 <style>
   body { background: #0e1a2b; }
   .card input.big { width: 100%; font: inherit; font-size: 18px; padding: 12px; border-radius: 12px; border: 2px solid #d5dbe5; margin-top: 8px; text-align: center; }
@@ -52,13 +52,12 @@
 <!-- 참가 -->
 <div id="joinV" class="card-wrap">
   <div class="card">
-    <h1>📱 폰 핸들</h1>
+    <h1>📱 폰 핸들 <span class="verb" id="ver"></span></h1>
     <p class="sub">큰 화면에 보이는 방 번호와 내 이름을 넣어 주세요</p>
     <input id="codeIn" class="big code" inputmode="numeric" maxlength="4" placeholder="방 번호">
     <input id="nameIn" class="big" maxlength="12" placeholder="내 이름">
     <button id="joinBtn" class="primary">참가하기</button>
     <div id="joinErr" class="err"></div>
-    <p class="tiny" id="ver" style="text-align:center"></p>
   </div>
 </div>
 
@@ -105,6 +104,6 @@
 <div id="cCalib" class="hide"><div>폰을 핸들처럼 똑바로 잡아요</div><div class="count" id="cCount">3</div></div>
 <div id="rotate" class="hide"><div>📱↻<br>폰을 <b>가로</b>로 돌려 주세요</div></div>
 
-<script type="module" src="controller.js?v=1.9"></script>
+<script type="module" src="controller.js?v=2.0"></script>
 </body>
 </html>
