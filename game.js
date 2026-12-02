@@ -1,5 +1,12 @@
 import * as THREE from 'three';
-const VERSION = '1.8'; // 바꿀 때마다 올리기 (index.html, controller.html, controller.js도 같이)
+const VERSION = '1.9'; // 바꿀 때마다 올리기 (index.html, controller.html, controller.js도 같이)
+// 새 버전이 올라왔는데 폰·태블릿이 예전 파일을 기억하고 있으면 한 번 새로 받아온다
+fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then((j) => {
+  if (!j?.v || j.v === VERSION) return;
+  const u = new URL(location.href);
+  if (u.searchParams.get('u') === j.v) return; // 이미 한 번 시도함
+  u.searchParams.set('u', j.v); location.replace(u.toString());
+}).catch(() => {});
 import { createMusic } from './music.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 

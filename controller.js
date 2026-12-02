@@ -1,6 +1,13 @@
 // 폰 핸들: 기울기·페달을 큰 화면으로 보내고, 순위·진동을 받는다
 import { joinRoom } from './net.js';
-const VERSION = '1.8';
+const VERSION = '1.9';
+// 새 버전이 올라왔는데 폰·태블릿이 예전 파일을 기억하고 있으면 한 번 새로 받아온다
+fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then((j) => {
+  if (!j?.v || j.v === VERSION) return;
+  const u = new URL(location.href);
+  if (u.searchParams.get('u') === j.v) return; // 이미 한 번 시도함
+  u.searchParams.set('u', j.v); location.replace(u.toString());
+}).catch(() => {});
 
 const $ = (id) => document.getElementById(id) || document.createElement('div'); // 예전 화면 파일이 남아 있어도 멈추지 않게
 const showErr = (t) => { const e = document.getElementById('joinErr'); if (e) { e.textContent = t; e.style.whiteSpace = 'pre-wrap'; } };
