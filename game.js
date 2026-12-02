@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-const VERSION = '2.1'; // 바꿀 때마다 올리기 (index.html, controller.html, controller.js도 같이)
+const VERSION = '2.2'; // 바꿀 때마다 올리기 (index.html, controller.html, controller.js도 같이)
 // 새 버전이 올라왔는데 폰·태블릿이 예전 파일을 기억하고 있으면 한 번 새로 받아온다
 fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then((j) => {
   if (!j?.v || j.v === VERSION) return;
@@ -332,7 +332,7 @@ const SHAPES = [
   { name: '꼬마차', icon: '🚐', eye: 1.35, desc: '최고 속도는 낮지만 출발이 빠르고 핸들이 날렵해요', st: { top: 0.9, acc: 1.18, turn: 1.18, grip: 1.06, off: 1.1, rain: 1.0, mass: 0.75 } },
 ];
 const statOf = (shape) => SHAPES[shape]?.st || SHAPES[0].st;
-const CAR_COLORS = ['#e8402a', '#1f8fff', '#22b35a', '#ffb300', '#8a4fd8', '#ff7ac8', '#f4f4f4', '#2b2f36'];
+const CAR_COLORS = ['#e8402a', '#22357a', '#04573a', '#ff8700', '#00d2be', '#ff7ac8', '#f4f4f4', '#2b2f36'];
 // 공용 재질 (차마다 새로 만들지 않음)
 const tireMat = new THREE.MeshLambertMaterial({ color: '#151515' });
 const lampMat = new THREE.MeshBasicMaterial({ color: '#fff6c8' });
@@ -699,6 +699,8 @@ function restyleCar(g, color, shape) {
 }
 
 /* ---------------- 내 차 고르기 / 운전석 모양 ---------------- */
+const OLD_COL = { '#1f8fff': '#22357a', '#22b35a': '#04573a', '#ffb300': '#ff8700', '#8a4fd8': '#00d2be' }; // 예전 색 → 새 색
+if (OLD_COL[store.get('hr-color', '')]) store.set('hr-color', OLD_COL[store.get('hr-color', '')]);
 let myShape = store.get('hr-shape', 0), myColor = store.get('hr-color', '#e8402a');
 let viewOut = store.get('hr-view', false); // false: 차 안, true: 차 밖
 const myMesh = makeCarMesh(myColor, false, myShape);
@@ -1112,8 +1114,8 @@ const VT = new Float32Array(N);
   }
 }
 const AI_SET = [
-  { name: '번개', color: '#2d6cdf' }, { name: '바람', color: '#f2c230' }, { name: '불꽃', color: '#f07a1a' },
-  { name: '초록별', color: '#2fae5a' }, { name: '보라매', color: '#8a4fd8' },
+  { name: '번개', color: '#22357a' }, { name: '바람', color: '#f2c230' }, { name: '불꽃', color: '#ff8700' },
+  { name: '초록별', color: '#04573a' }, { name: '하늘매', color: '#00d2be' },
 ];
 const DIFF = [[0.68, 0.76], [0.78, 0.87], [0.88, 0.96]];
 const DIFF_NAME = ['쉬움', '보통', '어려움'];
@@ -1676,7 +1678,7 @@ function step(dt) {
 
 /* ---------------- 여럿이: 큰 화면 + 폰 핸들 ---------------- */
 const P_MAX = 8; // 여럿이: 사람+컴퓨터 합쳐 8대, 빈자리는 컴퓨터
-const P_COLORS = ['#e8402a', '#1f8fff', '#22b35a', '#ffb300', '#8a4fd8', '#ff7ac8', '#f4f4f4', '#2b2f36'];
+const P_COLORS = ['#e8402a', '#22357a', '#04573a', '#ff8700', '#00d2be', '#ff7ac8', '#f4f4f4', '#2b2f36'];
 const P_AI = [{ name: '은빛', color: '#b8c0c8' }, { name: '하늘', color: '#6fd0ff' }, { name: '주황', color: '#f07a1a' }, { name: '연두', color: '#a6d84a' },
   { name: '청록', color: '#1fb5a8' }, { name: '갈색', color: '#8a5a3a' }, { name: '남색', color: '#3a4fa8' }];
 const pMeshes = P_COLORS.map((c) => makeCarMesh(c));
