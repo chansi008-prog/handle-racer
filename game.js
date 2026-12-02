@@ -1408,7 +1408,9 @@ function pJoin(p) {
     const used = new Set([...players.values()].map((x) => x.slot));
     let slot = 0; while (used.has(slot)) slot++;
     if (slot >= 4) { net.kick(p.uid); return; }
-    e = { uid: p.uid, name: p.name, slot, color: P_COLORS[slot], link: 'relay', pin: { s: 0, g: 0, b: 0 }, goSeen: null, bkSeen: null, car: null };
+    const usedC = new Set([...players.values()].map((x) => x.color));
+    const color = [P_COLORS[slot], ...CAR_COLORS].find((c) => !usedC.has(c));
+    e = { uid: p.uid, name: p.name, slot, color, link: 'relay', pin: { s: 0, g: 0, b: 0 }, goSeen: null, bkSeen: null, car: null };
     players.set(p.uid, e);
   } else e.name = p.name;
   net.send(p.uid, { t: 'hi', color: e.color, slot: e.slot });
@@ -1421,10 +1423,19 @@ function pLeave(uid) {
   pRenderLobby();
   if (mode === 'party' && !cars.some((c) => c.human)) partyLobby();
 }
+// 폰에서 고른 색 (다른 사람이 이미 쓰는 색이면 그대로 둔다)
+function pColor(e, tell) {
+  const want = e.want;
+  if (!want || !CAR_COLORS.includes(want) || want === e.color) return;
+  const taken = [...players.values()].some((o) => o !== e && o.color === want);
+  if (!taken) e.color = want;
+  if (tell) { net?.send(e.uid, { t: 'hi', color: e.color, slot: e.slot, taken }); pRenderLobby(); }
+}
 function pLink(uid, kind) { const e = players.get(uid); if (e) { e.link = kind; pRenderLobby(); } }
 function pInput(uid, m) {
   const e = players.get(uid); if (!e || !m || m.t !== 'in') return;
   e.pin = m;
+  if (m.col && m.col !== e.want) { e.want = m.col; if (!(mode === 'party' && state !== 'done')) pColor(e, true); }
   if (e.goSeen == null) { e.goSeen = m.go; e.bkSeen = m.bk; return; }
   if (m.go !== e.goSeen) { e.goSeen = m.go; if (state === 'plobby' || (mode === 'party' && state === 'done')) startParty(); }
   if (m.bk !== e.bkSeen) { e.bkSeen = m.bk; if (mode === 'party' && state === 'race' && e.car && !e.car.done) backToRoad(e.car, false); }
@@ -1434,6 +1445,7 @@ function startParty() {
   if (!players.size) return;
   mode = 'party'; raceT = 0; ghost = null; newBestThisRun = false;
   for (const m of [...pMeshes, ...pAiMeshes, ...aiMeshes]) m.visible = false;
+  for (const e of players.values()) pColor(e, true);
   const humans = [...players.values()].sort(() => Math.random() - 0.5).map((e) => {
     const shape = clamp(Math.round(+e.pin.car || 0), 0, SHAPES.length - 1);
     const c = newCar({ name: e.name, color: e.color, human: true, uid: e.uid, pe: e, mesh: pMeshes[e.slot], shape });

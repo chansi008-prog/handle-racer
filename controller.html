@@ -37,6 +37,9 @@
   .card .cars button { margin: 0; padding: 6px 2px; font-size: 11px; font-weight: 700; background: #f1f4f8; border: 2px solid transparent; }
   .card .cars button b { display: block; font-size: 22px; }
   .card .cars button.on { border-color: #e8402a; background: #fdecea; }
+  .cols { display: flex; gap: 6px; justify-content: center; margin: 0 0 8px; flex-wrap: wrap; }
+  .card .cols button { width: 30px; height: 30px; padding: 0; margin: 0; border-radius: 50%; border: 3px solid rgba(0,0,0,.12); }
+  .card .cols button.on { border-color: #1d2433; transform: scale(1.15); }
   #cView { position: fixed; top: max(10px, env(safe-area-inset-top)); right: 32%; z-index: 3;
     border: 0; border-radius: 999px; background: rgba(255,255,255,.14); color: #fff; font: inherit; font-size: 13px; font-weight: 700; padding: 6px 12px; }
   #cCalib { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -66,6 +69,8 @@
     <h2 style="margin-top:12px" id="lTitle">큰 화면에 내 차가 생겼어요!</h2>
     <p class="sub" id="lSub">모두 들어오면 <b>출발</b>을 눌러요. 폰은 가로로 잡아요.</p>
     <div class="cars" id="lCars"></div>
+    <div class="cols" id="lCols"></div>
+    <div class="err" id="lColErr" style="min-height:0"></div>
     <div class="seg" id="lView"><span>시점</span><button data-v="0">차 안</button><button data-v="1">차 밖</button></div>
     <button id="goBtn" class="primary">🏁 출발!</button>
     <button id="leaveBtn" class="ghost">나가기</button>
