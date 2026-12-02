@@ -66,6 +66,7 @@ function buzz(ms) {
 
 /* ---- 내 차 / 시점 ---- */
 const CARS = [['🏎️', '스포츠카'], ['🏁', '포뮬러'], ['🚙', 'SUV'], ['🚗', '클래식'], ['🚐', '꼬마차']];
+const CAR_DESC = ['뭐든 고르게 잘하는 차', '가장 빠르고 잘 붙지만 풀밭·빗길에 약해요', '느리지만 풀밭·빗길에 강하고 부딪혀도 끄떡없어요', '천천히 출발하지만 직선 끝 속도가 높아요', '최고 속도는 낮지만 출발이 빠르고 핸들이 날렵해요'];
 let car = store.get('hr-shape', 0), view = store.get('hr-pview', 1), col = store.get('hr-pcolor', null);
 const COLS = ['#e8402a', '#1f8fff', '#22b35a', '#ffb300', '#8a4fd8', '#ff7ac8', '#f4f4f4', '#2b2f36'];
 $('lCols').innerHTML = COLS.map((c) => `<button data-c="${c}" style="background:${c}" aria-label="차 색"></button>`).join('');
@@ -74,6 +75,7 @@ function syncCol() { for (const b of $('lCols').querySelectorAll('button')) b.cl
 $('lCars').innerHTML = CARS.map(([i, n], k) => `<button data-k="${k}"><b>${i}</b>${n}</button>`).join('');
 function syncCar() {
   for (const b of $('lCars').querySelectorAll('button')) b.classList.toggle('on', +b.dataset.k === car);
+  $('lCarDesc').textContent = CAR_DESC[car] || '';
   for (const b of $('lView').querySelectorAll('button')) b.classList.toggle('on', +b.dataset.v === view);
   $('cView').textContent = view ? '🎥 차 안으로' : '🎥 차 밖으로';
   store.set('hr-shape', car); store.set('hr-pview', view);

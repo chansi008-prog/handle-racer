@@ -9,7 +9,7 @@
 <title>핸들 레이싱</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="style.css">
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -84,6 +84,7 @@
     <div class="g-right">
       <h2>🚗 내 차 고르기</h2>
       <div id="gShapes" class="g-shapes"></div>
+      <div id="gStats" class="g-stats"></div>
       <div id="gColors" class="g-colors"></div>
       <div class="seg" id="gView"><span>시점</span><button data-v="0">차 안</button><button data-v="1">차 밖</button></div>
       <p class="tiny">달리는 중에도 🎥 버튼(컴퓨터는 V 키)으로 바꿀 수 있어요</p>
@@ -159,7 +160,8 @@
     <div class="pc-right">
       <div id="pList" class="plist"></div>
       <div class="seg" id="pLapSeg"><span>바퀴</span><button data-v="2">2</button><button data-v="3">3</button><button data-v="5">5</button></div>
-      <div class="seg" id="pAiSeg"><span>컴퓨터 차</span><button data-v="0">0</button><button data-v="2">2</button><button data-v="4">4</button></div>
+      <div class="seg" id="pAiSeg"><span>빈자리</span><button data-v="1">컴퓨터로 채우기</button><button data-v="0">사람만</button></div>
+      <p class="tiny" id="pAiNote" style="margin-top:4px"></p>
       <div class="seg" id="pDiffSeg"><span>실력</span><button data-d="0">쉬움</button><button data-d="1">보통</button><button data-d="2">어려움</button></div>
       <button id="pGo" class="primary" disabled>🏁 출발</button>
       <p class="tiny">폰에서 <b>출발!</b>을 눌러도 시작해요</p>
@@ -172,6 +174,6 @@
 <div id="rotate" class="hide"><div>📱↻<br>폰을 <b>가로</b>로 돌려 주세요</div></div>
 
 <script src="qrcode.min.js"></script>
-<script type="module" src="game.js?v=9"></script>
+<script type="module" src="game.js?v=10"></script>
 </body>
 </html>

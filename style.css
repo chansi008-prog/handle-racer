@@ -168,3 +168,19 @@ button { font: inherit; cursor: pointer; }
 .g-right .primary { margin-top: 10px; }
 @media (max-width: 600px) { .card.garage-card { flex-direction: column; } #gPrev { height: 160px; flex: none; } }
 @media (max-height: 420px) { #gPrev { height: 200px; } }
+
+/* 여럿이 8칸일 때 작은 표시 */
+.pvbox.small .nm { font-size: 12px; padding: 3px 9px; }
+.pvbox.small .ps { font-size: 14px; padding: 2px 8px; }
+.pvbox.small .lp { font-size: 11px; padding: 3px 8px; }
+.pvbox.small .spd { font-size: 20px; right: 8px; bottom: 6px; }
+.pvbox.small .warn { font-size: 12px; padding: 4px 10px; }
+.pvbox.small .fin { font-size: 26px; }
+#pv .pvbox { box-shadow: inset 0 0 0 1px rgba(0,0,0,.5); }
+
+/* 차고 능력치 */
+.g-stats { margin-top: 8px; }
+.g-desc { margin: 0 0 6px; font-size: 13px; color: #5b6475; font-weight: 600; }
+.g-stat { display: grid; grid-template-columns: 70px 1fr; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: #3a4252; margin: 3px 0; }
+.g-stat i { display: block; height: 8px; border-radius: 6px; background: #e4e8ef; overflow: hidden; }
+.g-stat b { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, #ffb300, #e8402a); transition: width .25s; }
