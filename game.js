@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createMusic } from './music.js';
 
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -639,7 +640,10 @@ function buzz(ms, force = false) {
 }
 
 /* ---------------- 소리 ---------------- */
-let ac = null, eng = null;
+let ac = null, eng = null, music = null;
+const MUSIC_VOL = 0.32;
+let musicOn = store.get('hr-music', true);
+const mus = (fn, ...a) => { try { music?.[fn](...a); } catch {} };
 function unlockAudio() {
   if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
   try {
@@ -651,6 +655,7 @@ function unlockAudio() {
     o1.connect(lp); o2.connect(g2); g2.connect(lp); lp.connect(gain); gain.connect(ac.destination);
     o1.start(); o2.start();
     eng = { o1, o2, lp, gain };
+    try { music = createMusic(ac); music.volume(musicOn ? MUSIC_VOL : 0); } catch {}
     // 잡음 (관중 함성·빗소리)
     const buf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -955,6 +960,7 @@ async function askSensors() {
 let calibTimer = null;
 function calibrate(done, title = '폰을 핸들처럼 똑바로 잡아 주세요') {
   state = 'calib'; showOnly('calib'); $('calibTitle').textContent = title;
+  if (music && music.level < 1) mus('set', 0);
   let n = 3; $('count').textContent = n;
   clearInterval(calibTimer);
   calibTimer = setInterval(() => {
@@ -979,7 +985,7 @@ function startTT(g) {
   mode = 'tt'; cars = [me]; placeCar(me, 60, 0, true); raceT = 0; rec = []; newBestThisRun = false;
   ghost = prepGhost(g !== undefined ? g : localGhost());
   showDriveUI(); const w = pickWeather();
-  calibrate(() => { state = 'race'; setMsg(ghost ? `${w.name} · 👻 ${ghost.name || '내 최고 기록'} 유령과 달려요` : `${w.name} · 출발선을 지나면 기록 시작`, 2000, true); });
+  calibrate(() => { state = 'race'; mus('hit'); setMsg(ghost ? `${w.name} · 👻 ${ghost.name || '내 최고 기록'} 유령과 달려요` : `${w.name} · 출발선을 지나면 기록 시작`, 2000, true); });
 }
 
 // 🏁 리얼 레이싱: 퀄리파잉
@@ -987,10 +993,10 @@ function startQuali() {
   mode = 'quali'; const w = pickWeather(); buildAI(); cars = [me]; placeCar(me, 60, 0, true); raceT = 0; rec = []; ghost = null; newBestThisRun = false;
   showDriveUI();
   quali = ais.map((c) => ({ car: c, t: aiQualiTime(c) }));
-  calibrate(() => { state = 'race'; setMsg(`${w.name} · 퀄리파잉 · 한 바퀴 기록`, 2000, true); }, '퀄리파잉 · 핸들을 똑바로 잡아 주세요');
+  calibrate(() => { state = 'race'; mus('hit'); setMsg(`${w.name} · 퀄리파잉 · 한 바퀴 기록`, 2000, true); }, '퀄리파잉 · 핸들을 똑바로 잡아 주세요');
 }
 function qualiDone(t) {
-  state = 'done';
+  state = 'done'; mus('finish', false);
   const all = [...quali.filter((q) => !q.car.me), { car: me, t }].sort((a, b) => a.t - b.t);
   quali = all; gridOrder = all.map((q) => q.car);
   const pos = gridOrder.indexOf(me) + 1;
@@ -1027,7 +1033,7 @@ function startLights() {
     setTimeout(() => {
       dots.forEach((d) => d.classList.remove('on'));
       beep(880, 0.35, 0.15); buzz(90, true);
-      state = 'race'; raceT = 0; setMsg('출발!', 900); if (mode === 'party') partyGo();
+      state = 'race'; raceT = 0; setMsg('출발!', 900); mus('hit'); if (mode === 'party') partyGo();
       setTimeout(() => L.classList.add('hide'), 700);
     }, FAST ? 10 : 500 + Math.random() * 900);
   }, stepMs);
@@ -1051,6 +1057,7 @@ function raceDone() {
   }).sort((a, b) => a.t - b.t);
   const pos = order.findIndex((o) => o.c === me) + 1;
   if (pos === 1) { wins++; store.set('hr-wins', wins); }
+  mus('finish', pos === 1);
   cheer(1);
   setMsg(pos === 1 ? '🏆 우승!' : `🏁 ${pos}위`, 1400);
   buzz(pos === 1 ? 200 : 80, true);
@@ -1066,7 +1073,7 @@ function raceDone() {
 
 function ttDone() {
   state = 'done';
-  const total = me.laps.reduce((a, b) => a + b, 0); cheer(1);
+  const total = me.laps.reduce((a, b) => a + b, 0); cheer(1); mus('finish', newBestThisRun);
   setMsg('🏁 완주!', 900);
   setTimeout(() => openResult({
     title: '🏁 완주!', time: fmt(total), sub: me.laps.map((t, i) => `${i + 1}랩 ${fmt(t)}`).join(' · '),
@@ -1140,12 +1147,12 @@ function restoreSolo() {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   headL.intensity = WX[wx].night ? 380 : 0; hemi.intensity = WX[wx].hemi;
 }
-function pauseGame() { if (state !== 'race') return; state = 'paused'; showOnly('pause'); }
+function pauseGame() { if (state !== 'race') return; state = 'paused'; showOnly('pause'); mus('pause', true); }
 function goHome() {
   state = 'home'; mode = 'tt'; cars = [me]; placeCar(me, 8, 0, true); ghost = null;
   $('hud').classList.add('hide'); $('pedals').classList.add('hide'); $('lights').classList.add('hide');
   for (const a of aiMeshes) a.visible = false; ghostMesh.visible = false;
-  $('pv').classList.add('hide'); restoreSolo(); applyWeather(0);
+  $('pv').classList.add('hide'); restoreSolo(); applyWeather(0); mus('stop');
   for (const m of [...pMeshes, ...pAiMeshes]) m.visible = false;
   refreshHome(); showOnly('home');
 }
@@ -1208,8 +1215,8 @@ $('realBtn').onclick = async () => { unlockAudio(); await askSensors(); startQua
 $('boardBtn').onclick = openBoard;
 $('boardClose').onclick = () => showOnly('home');
 for (const b of $('diffSeg').querySelectorAll('button')) b.onclick = () => { diff = +b.dataset.d; store.set('hr-diff', diff); refreshHome(); };
-$('resumeBtn').onclick = () => { showOnly(null); state = 'race'; };
-$('recenterBtn').onclick = () => calibrate(() => { state = 'race'; });
+$('resumeBtn').onclick = () => { showOnly(null); state = 'race'; mus('pause', false); };
+$('recenterBtn').onclick = () => calibrate(() => { state = 'race'; mus('pause', false); });
 $('quitBtn').onclick = goHome;
 $('homeBtn').onclick = goHome;
 $('pauseBtn').onclick = pauseGame;
@@ -1223,6 +1230,8 @@ sensLabel();
 optLevel.onchange = () => { levelOn = optLevel.checked; store.set('hr-level', levelOn); };
 optAuto.onchange = () => { autoGas = optAuto.checked; store.set('hr-auto', autoGas); document.body.classList.toggle('auto', autoGas); };
 optInvert.onchange = () => { invert = optInvert.checked; store.set('hr-invert', invert); };
+const optMusic = $('optMusic'); optMusic.checked = musicOn;
+optMusic.onchange = () => { musicOn = optMusic.checked; store.set('hr-music', musicOn); unlockAudio(); mus('volume', musicOn ? MUSIC_VOL : 0); };
 optVib.onchange = () => { vibOn = optVib.checked; store.set('hr-vib', vibOn); if (vibOn) buzz(40, true); };
 sens.oninput = () => { sensDeg = +sens.value; store.set('hr-sens', sensDeg); sensLabel(); };
 if (matchMedia('(pointer: coarse)').matches) $('deskHint').classList.add('hide');
@@ -1271,11 +1280,13 @@ function onMyEvent(ev) {
   if (mode === 'quali') { qualiDone(lt); return; }
   if (mode === 'tt') {
     if (me.laps.length >= LAPS) { ttDone(); return; }
+    if (me.laps.length + 1 === LAPS) mus('set', 2);
     const d = ghost ? lt - ghost.t : null;
     setMsg(`${me.laps.length + 1}랩 · ${fmt(lt)}${d != null ? (d < 0 ? ` (−${(-d).toFixed(2)})` : ` (+${d.toFixed(2)})`) : ''}`, 1600, true);
   }
   if (mode === 'race') {
     if (me.laps.length >= RACE_LAPS) { me.done = true; me.finishT = raceT; raceDone(); return; }
+    if (me.laps.length + 1 === RACE_LAPS) mus('set', 2);
     setMsg(me.laps.length + 1 === RACE_LAPS ? '마지막 랩!' : `${me.laps.length + 1}랩`, 1200);
   }
 }
@@ -1463,7 +1474,7 @@ function startParty() {
   cockpit.visible = false;
   showOnly(null); $('hud').classList.add('hide'); $('pedals').classList.add('hide'); $('pv').classList.remove('hide');
   for (const b of pBoxes) b.innerHTML = '<div class="tag"><span class="nm"></span><span class="ps"></span><span class="lp"></span></div><div class="spd"></div><div class="warn"></div><div class="fin"></div>';
-  const w = pickWeather(true);
+  const w = pickWeather(true); mus('stop'); mus('set', 0);
   for (const c of humans) net.send(c.uid, { t: 'calib', wx: w.name });
   state = 'calib';
   setMsg(`${w.name} · 폰을 핸들처럼 똑바로 잡아요`, FAST ? 100 : 2400, true);
@@ -1475,10 +1486,11 @@ function partyLap(c, t) {
     c.done = true; c.finishT = t; cheer(1);
     net?.send(c.uid, { t: 'bz', ms: 150 });
     if (cars.filter((x) => x.human).every((x) => x.done)) setTimeout(partyDone, FAST ? 0 : 1500);
-  } else net?.send(c.uid, { t: 'bz', ms: 60 });
+  } else { net?.send(c.uid, { t: 'bz', ms: 60 }); if (c.laps.length + 1 === pLaps) mus('set', 2); }
 }
 function partyDone() {
   if (mode !== 'party' || state !== 'race') return;
+  mus('finish', true);
   state = 'done';
   const order = cars.map((c) => {
     let t = c.finishT;
@@ -1495,7 +1507,7 @@ function partyDone() {
 }
 function partyLobby() {
   state = 'plobby'; mode = 'tt';
-  $('pv').classList.add('hide'); $('lights').classList.add('hide'); restoreSolo();
+  $('pv').classList.add('hide'); $('lights').classList.add('hide'); restoreSolo(); mus('stop');
   for (const m of [...pMeshes, ...pAiMeshes]) m.visible = false;
   for (const e of players.values()) { e.car = null; net?.send(e.uid, { t: 'lobby' }); }
   cars = [me]; placeCar(me, 8, 0, true);
@@ -1717,7 +1729,7 @@ requestAnimationFrame(frame);
 window.__game = {
   me, get cars() { return cars; }, get state() { return state; }, get mode() { return mode; }, get ghost() { return ghost; },
   get raceT() { return raceT; }, P, T, R, N, VT, ghostMesh, camera, renderer, scene,
-  setTilt(t) { tilt = t; }, setState(s) { state = s; }, applyWeather, toggleView, get viewOut() { return viewOut; }, get wx() { return wx; }, get crowdExcite() { return crowdExcite; }, set wxRandom(v) { wxRandom = v; }, startTT, startQuali, startFinal, goHome, openParty, startParty, players, get net() { return net; },
+  setTilt(t) { tilt = t; }, get music() { return music; }, unlockAudio, setState(s) { state = s; }, applyWeather, toggleView, get viewOut() { return viewOut; }, get wx() { return wx; }, get crowdExcite() { return crowdExcite; }, set wxRandom(v) { wxRandom = v; }, startTT, startQuali, startFinal, goHome, openParty, startParty, players, get net() { return net; },
   // 내 차를 자동 운전으로 sec초 진행 (steerFn 없으면 컴퓨터와 같은 운전)
   sim(sec, steerFn, skill = 0.95) {
     const gm = gotMotion; gotMotion = true; const dt = 1 / 60; let t = 0; const brain = aiBrain(skill, 0);
