@@ -1,7 +1,10 @@
 // 폰 핸들: 기울기·페달을 큰 화면으로 보내고, 순위·진동을 받는다
 import { joinRoom } from './net.js';
 
-const $ = (id) => document.getElementById(id);
+const $ = (id) => document.getElementById(id) || document.createElement('div'); // 예전 화면 파일이 남아 있어도 멈추지 않게
+const showErr = (t) => { const e = document.getElementById('joinErr'); if (e) { e.textContent = t; e.style.whiteSpace = 'pre-wrap'; } };
+addEventListener('error', (e) => showErr('문제가 생겼어요: ' + (e.message || '알 수 없음') + '\n페이지를 새로고침해 주세요'));
+addEventListener('unhandledrejection', (e) => showErr('문제가 생겼어요: ' + (e.reason?.code || e.reason?.message || e.reason) + '\n다시 눌러 주세요'));
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
@@ -98,9 +101,10 @@ $('joinBtn').onclick = async () => {
   $('joinErr').textContent = '연결하는 중…'; $('joinBtn').disabled = true;
   await prep();
   try {
-    conn = await joinRoom(code, name, { onMsg, onLink: (k) => { setLink(k); if (phase === 'join') toLobby(name); }, onFail: (t) => { $('joinErr').textContent = t; $('joinBtn').disabled = false; } });
-    if (!conn) $('joinBtn').disabled = false;
-  } catch { $('joinErr').textContent = '연결할 수 없어요 (인터넷 확인)'; $('joinBtn').disabled = false; }
+    let slow = setTimeout(() => { if (phase === 'join') { showErr('연결이 오래 걸려요… 와이파이나 데이터를 확인하고 다시 눌러 주세요'); $('joinBtn').disabled = false; } }, 15000);
+    conn = await joinRoom(code, name, { onMsg, onLink: (k) => { clearTimeout(slow); setLink(k); if (phase === 'join') toLobby(name); }, onFail: (t) => { clearTimeout(slow); showErr(t); $('joinBtn').disabled = false; } });
+    if (!conn) { clearTimeout(slow); $('joinBtn').disabled = false; }
+  } catch (e) { showErr('연결할 수 없어요 (인터넷 확인)\n' + (e?.code || e?.message || '')); $('joinBtn').disabled = false; }
 };
 function toLobby(name, title, sub) {
   phase = 'lobby'; show('lobbyV');
