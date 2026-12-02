@@ -1,0 +1,9 @@
+{
+  "name": "핸들 레이싱",
+  "short_name": "핸들 레이싱",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0e1a2b",
+  "theme_color": "#0e1a2b"
+}
