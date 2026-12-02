@@ -425,8 +425,8 @@ function physics(dt, gasOn, brakeOn, s) {
   car.z += -Math.cos(car.h) * car.v * dt;
   const r = nearest();
   // 너무 멀리 나가면 보이지 않는 벽
-  if (Math.abs(car.lat) > 40) {
-    const o = Math.sign(car.lat) * 40; const i = car.idx;
+  if (Math.abs(car.lat) > 30) {
+    const o = Math.sign(car.lat) * 30; const i = car.idx;
     car.x = P[i].x + R[i].x * o; car.z = P[i].z + R[i].z * o; car.v *= 0.5;
   }
   return r;
@@ -542,6 +542,18 @@ function keyboardTilt(dt) {
   else tilt += (0 - tilt) * Math.min(1, dt * 8);
 }
 
+const AUTO_BACK = 5;
+let offT = 0, wrongHold = 0;
+function backToRoad(auto) {
+  nearest();
+  const i = car.idx;
+  car.x = P[i].x; car.z = P[i].z; car.h = headingOf(T[i]); car.v = 0; car.lat = 0;
+  offT = 0; wrongHold = 0; wrongT = 0;
+  const f = $('flash'); f.classList.add('on'); requestAnimationFrame(() => requestAnimationFrame(() => f.classList.remove('on')));
+  setMsg(auto ? '자동으로 도로 복귀' : '뿅!', 900, true);
+}
+$('backBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); if (state === 'race') backToRoad(false); });
+
 function step(dt) {
   if (!gotMotion) keyboardTilt(dt);
   const racing = state === 'race';
@@ -572,6 +584,10 @@ function step(dt) {
   const dot = fx * T[car.idx].x + fz * T[car.idx].z;
   wrongT = racing && car.v > 3 && dot < -0.3 ? wrongT + dt : 0;
   if (wrongT > 1) { setMsg('↩ 반대 방향!', 600, true); wrongT = 0.5; }
+  // 도로 이탈 / 반대 방향 → 복귀 버튼, 5초 넘게 풀밭이면 자동 복귀
+  offT = racing && Math.abs(car.lat) > HALF + CURB ? offT + dt : 0;
+  wrongHold = racing && dot < -0.3 ? wrongHold + dt : 0;
+  if (offT > AUTO_BACK) backToRoad(true);
   return { gasOn, brakeOn };
 }
 
@@ -599,7 +615,12 @@ function frame(now) {
     $('hLap').textContent = `랩 ${Math.min(lap, LAPS)}/${LAPS}`;
     $('hTime').textContent = fmt(raceT);
     $('hBest').textContent = `최고 랩 ${fmt(bestLap)}`;
-    $('offroad').classList.toggle('on', off && state === 'race');
+    const showBack = state === 'race' && (offT > 0.6 || wrongHold > 1.2);
+    const bb = $('backBtn'); bb.classList.toggle('hide', !showBack);
+    if (showBack) {
+      const txt = offT > 0.6 ? `🔄 도로로 돌아가기 · ${Math.max(1, Math.ceil(AUTO_BACK - offT))}` : '🔄 도로로 돌아가기';
+      if (bb.textContent !== txt) bb.textContent = txt;
+    }
     miniT -= dt; if (miniT <= 0) { miniT = 1 / 15; drawMini(car.x, car.z); }
   }
   renderer.render(scene, camera);

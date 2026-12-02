@@ -19,9 +19,14 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0e1a2b; col
   text-shadow: 0 4px 16px rgba(0,0,0,.6); color: #fff; opacity: 0; transition: opacity .2s; }
 #msg.on { opacity: 1; }
 #msg.small { font-size: 34px; }
-#offroad { position: absolute; left: 50%; top: 14%; transform: translateX(-50%); background: rgba(40,120,30,.85);
-  padding: 6px 14px; border-radius: 999px; font-weight: 800; font-size: 14px; opacity: 0; transition: opacity .2s; }
-#offroad.on { opacity: 1; }
+#backBtn { pointer-events: auto; position: absolute; left: 50%; top: 30%; transform: translateX(-50%);
+  border: 3px solid #fff; border-radius: 999px; background: #1f8fff; color: #fff; font: inherit; font-size: 18px;
+  font-weight: 900; padding: 12px 24px; box-shadow: 0 6px 20px rgba(0,0,0,.35); white-space: nowrap;
+  animation: bob 1s ease-in-out infinite; }
+#backBtn:active { transform: translateX(-50%) scale(.95); }
+@keyframes bob { 50% { margin-top: -4px; } }
+#flash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity .45s; }
+#flash.on { opacity: .85; transition: none; }
 
 #pedals { position: fixed; inset: 0; pointer-events: none; }
 .pedal { pointer-events: auto; position: absolute; top: 22%; bottom: 0; width: 24%; display: flex; align-items: flex-end;
