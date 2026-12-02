@@ -33,6 +33,12 @@
     border: 3px solid #fff; border-radius: 999px; background: #1f8fff; color: #fff; font: inherit; font-size: 17px; font-weight: 900; padding: 10px 22px; z-index: 3; }
   #cRecenter { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 3;
     border: 0; border-radius: 999px; background: rgba(255,255,255,.14); color: #fff; font: inherit; font-size: 13px; font-weight: 700; padding: 6px 12px; }
+  .cars { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin: 10px 0 8px; }
+  .card .cars button { margin: 0; padding: 6px 2px; font-size: 11px; font-weight: 700; background: #f1f4f8; border: 2px solid transparent; }
+  .card .cars button b { display: block; font-size: 22px; }
+  .card .cars button.on { border-color: #e8402a; background: #fdecea; }
+  #cView { position: fixed; top: max(10px, env(safe-area-inset-top)); right: 32%; z-index: 3;
+    border: 0; border-radius: 999px; background: rgba(255,255,255,.14); color: #fff; font: inherit; font-size: 13px; font-weight: 700; padding: 6px 12px; }
   #cCalib { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center;
     background: rgba(8,14,26,.88); text-align: center; gap: 6px; font-size: 20px; font-weight: 800; }
   #cCalib .count { color: #ffcc00; font-size: 80px; }
@@ -59,6 +65,8 @@
     <div id="lLink" class="link"></div>
     <h2 style="margin-top:12px" id="lTitle">큰 화면에 내 차가 생겼어요!</h2>
     <p class="sub" id="lSub">모두 들어오면 <b>출발</b>을 눌러요. 폰은 가로로 잡아요.</p>
+    <div class="cars" id="lCars"></div>
+    <div class="seg" id="lView"><span>시점</span><button data-v="0">차 안</button><button data-v="1">차 밖</button></div>
     <button id="goBtn" class="primary">🏁 출발!</button>
     <button id="leaveBtn" class="ghost">나가기</button>
   </div>
@@ -69,6 +77,7 @@
   <div class="pedal" id="brake"><span>브레이크</span></div>
   <div class="pedal" id="gas"><span>가속</span></div>
   <button id="cRecenter" type="button">⟲ 핸들 가운데 맞추기</button>
+  <button id="cView" type="button">🎥 차 밖</button>
   <div class="mid">
     <div class="me" id="dMe">나</div>
     <div class="pos" id="dPos">P-</div>

@@ -61,6 +61,21 @@ function buzz(ms) {
   } catch {}
 }
 
+/* ---- 내 차 / 시점 ---- */
+const CARS = [['🏎️', '스포츠카'], ['🏁', '포뮬러'], ['🚙', 'SUV'], ['🚗', '클래식'], ['🚐', '꼬마차']];
+let car = store.get('hr-shape', 0), view = store.get('hr-pview', 1);
+$('lCars').innerHTML = CARS.map(([i, n], k) => `<button data-k="${k}"><b>${i}</b>${n}</button>`).join('');
+function syncCar() {
+  for (const b of $('lCars').querySelectorAll('button')) b.classList.toggle('on', +b.dataset.k === car);
+  for (const b of $('lView').querySelectorAll('button')) b.classList.toggle('on', +b.dataset.v === view);
+  $('cView').textContent = view ? '🎥 차 안으로' : '🎥 차 밖으로';
+  store.set('hr-shape', car); store.set('hr-pview', view);
+}
+for (const b of $('lCars').querySelectorAll('button')) b.onclick = () => { car = +b.dataset.k; syncCar(); };
+for (const b of $('lView').querySelectorAll('button')) b.onclick = () => { view = +b.dataset.v; syncCar(); };
+$('cView').onclick = () => { view = view ? 0 : 1; syncCar(); buzz(20); };
+syncCar();
+
 /* ---- 연결 ---- */
 let conn = null, cnt = { bk: 0, go: 0 }, myColor = '#888', slot = 0, phase = 'join';
 async function prep() {
@@ -106,7 +121,7 @@ function calib(n) {
 function onMsg(m) {
   if (!m) return;
   if (m.t === 'hi') { myColor = m.color; slot = m.slot; if (phase !== 'drive') toLobby(); return; }
-  if (m.t === 'calib') { phase = 'drive'; show('drive'); $('dMe').textContent = $('nameIn').value; $('dMe').style.background = myColor; calib(3); return; }
+  if (m.t === 'calib') { if (m.wx) $('dStatus').textContent = m.wx; phase = 'drive'; show('drive'); $('dMe').textContent = $('nameIn').value; $('dMe').style.background = myColor; calib(3); return; }
   if (m.t === 'st') {
     $('dPos').textContent = m.p ? `P${m.p}/${m.n}` : 'P-';
     $('dSub').textContent = `랩 ${m.lap}/${m.laps} · ${m.v} km/h`;
@@ -130,7 +145,7 @@ setInterval(() => {
     $('barDot').style.left = `${92 + s * 92}px`;
   }
   if (!conn) return;
-  conn.send({ t: 'in', s: +s.toFixed(3), g: pedal.gas || !!keys.ArrowUp ? 1 : 0, b: pedal.brake || !!keys.ArrowDown ? 1 : 0, bk: cnt.bk, go: cnt.go });
+  conn.send({ t: 'in', s: +s.toFixed(3), g: pedal.gas || !!keys.ArrowUp ? 1 : 0, b: pedal.brake || !!keys.ArrowDown ? 1 : 0, bk: cnt.bk, go: cnt.go, car, view });
 }, 33);
 
 function checkRotate() {

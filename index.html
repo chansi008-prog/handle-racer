@@ -22,9 +22,11 @@
     <div class="pill big" id="hTime">0:00.00</div>
     <div class="pill" id="hBest">최고 랩 --</div>
     <div class="pill delta hide" id="hDelta"></div>
+    <div class="pill wx" id="hWx">☀️ 맑음</div>
   </div>
   <canvas id="mini" width="200" height="200"></canvas>
   <button id="pauseBtn" type="button" aria-label="일시정지">Ⅱ</button>
+  <button id="viewBtn" type="button" aria-label="시점 바꾸기">🎥</button>
   <button id="backBtn" type="button" class="hide">🔄 도로로 돌아가기</button>
 </div>
 <div id="msg"></div>
@@ -60,15 +62,32 @@
       <span>상대 실력</span>
       <button data-d="0">쉬움</button><button data-d="1">보통</button><button data-d="2">어려움</button>
     </div>
+    <button id="carBtn" class="sec car"></button>
     <button id="partyBtn" class="sec party">📺 큰 화면 + 폰 핸들 (여럿이)</button>
     <button id="boardBtn" class="sec">🏆 한 바퀴 순위표</button>
     <div class="opts">
       <label><input type="checkbox" id="optLevel"> 화면 수평 유지</label>
       <label><input type="checkbox" id="optAuto"> 자동 가속</label>
       <label><input type="checkbox" id="optVib"> 진동</label>
+      <label><input type="checkbox" id="optWx"> 날씨 랜덤</label>
     </div>
     <div id="homeBest" class="best"></div>
     <p class="tiny" id="deskHint">컴퓨터에서는 ← → 방향키, ↑ 가속, ↓ 브레이크</p>
+  </div>
+</div>
+
+<!-- 차고 -->
+<div id="garage" class="card-wrap hide">
+  <div class="card wide garage-card">
+    <canvas id="gPrev"></canvas>
+    <div class="g-right">
+      <h2>🚗 내 차 고르기</h2>
+      <div id="gShapes" class="g-shapes"></div>
+      <div id="gColors" class="g-colors"></div>
+      <div class="seg" id="gView"><span>시점</span><button data-v="0">차 안</button><button data-v="1">차 밖</button></div>
+      <p class="tiny">달리는 중에도 🎥 버튼(컴퓨터는 V 키)으로 바꿀 수 있어요</p>
+      <button id="gOk" class="primary">이 차로 할래요</button>
+    </div>
   </div>
 </div>
 

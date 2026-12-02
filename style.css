@@ -147,3 +147,24 @@ button { font: inherit; cursor: pointer; }
 .pvbox .fin.on { display: flex; }
 #pmini { position: absolute; width: 110px; height: 110px; left: 50%; top: 6px; transform: translateX(-50%); }
 #pStop { pointer-events: auto; position: absolute; right: 10px; top: 10px; border: 0; border-radius: 999px; background: rgba(0,0,0,.5); color: #fff; font: inherit; font-weight: 800; font-size: 13px; padding: 6px 12px; }
+
+/* ---- v3: 차고, 시점, 날씨 ---- */
+#viewBtn { pointer-events: auto; position: absolute; top: max(56px, calc(env(safe-area-inset-top) + 46px)); right: max(12px, env(safe-area-inset-right));
+  width: 40px; height: 40px; border-radius: 50%; border: 0; background: rgba(0,0,0,.45); color: #fff; font-size: 18px; }
+.pill.wx { font-size: 13px; }
+.card button.sec.car { background: #f1f4f8; color: #1d2433; display: flex; align-items: center; justify-content: center; gap: 6px; }
+.card button.sec.car .dot { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(0,0,0,.15); display: inline-block; }
+.card.garage-card { width: min(760px, 100%); display: flex; gap: 16px; align-items: stretch; }
+#gPrev { flex: 1.1; min-width: 0; width: 100%; height: 240px; border-radius: 16px; background: linear-gradient(#eef2f7, #c9d2de); }
+.g-right { flex: 1; min-width: 0; }
+.g-right h2 { margin: 0 0 8px; }
+.g-shapes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+.card .g-shapes button { margin: 0; padding: 6px 2px; font-size: 11px; font-weight: 700; background: #f1f4f8; border: 2px solid transparent; }
+.card .g-shapes button b { display: block; font-size: 22px; }
+.card .g-shapes button.on { border-color: #e8402a; background: #fdecea; }
+.g-colors { display: flex; gap: 6px; justify-content: center; margin: 10px 0; flex-wrap: wrap; }
+.card .g-colors button { width: 30px; height: 30px; padding: 0; margin: 0; border-radius: 50%; border: 3px solid rgba(0,0,0,.12); }
+.card .g-colors button.on { border-color: #1d2433; transform: scale(1.12); }
+.g-right .primary { margin-top: 10px; }
+@media (max-width: 600px) { .card.garage-card { flex-direction: column; } #gPrev { height: 160px; flex: none; } }
+@media (max-height: 420px) { #gPrev { height: 200px; } }
