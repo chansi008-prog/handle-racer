@@ -184,3 +184,6 @@ button { font: inherit; cursor: pointer; }
 .g-stat { display: grid; grid-template-columns: 70px 1fr; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: #3a4252; margin: 3px 0; }
 .g-stat i { display: block; height: 8px; border-radius: 6px; background: #e4e8ef; overflow: hidden; }
 .g-stat b { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, #ffb300, #e8402a); transition: width .25s; }
+
+.tiny.ver { position: absolute; right: 16px; bottom: 10px; margin: 0; font-size: 11px; color: #aab2bf; }
+.card { position: relative; }

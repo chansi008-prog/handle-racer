@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+const VERSION = '1.8'; // 바꿀 때마다 올리기 (index.html, controller.html, controller.js도 같이)
 import { createMusic } from './music.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -1362,6 +1363,7 @@ optMusic.onchange = () => { musicOn = optMusic.checked; store.set('hr-music', mu
 optVib.onchange = () => { vibOn = optVib.checked; store.set('hr-vib', vibOn); if (vibOn) buzz(40, true); };
 sens.oninput = () => { sensDeg = +sens.value; store.set('hr-sens', sensDeg); sensLabel(); };
 if (matchMedia('(pointer: coarse)').matches) $('deskHint').classList.add('hide');
+$('ver').textContent = `버전 ${VERSION}`;
 
 function checkRotate() {
   const portrait = innerHeight > innerWidth && matchMedia('(pointer: coarse)').matches;

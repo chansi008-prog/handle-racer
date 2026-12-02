@@ -1,5 +1,6 @@
 // 폰 핸들: 기울기·페달을 큰 화면으로 보내고, 순위·진동을 받는다
 import { joinRoom } from './net.js';
+const VERSION = '1.8';
 
 const $ = (id) => document.getElementById(id) || document.createElement('div'); // 예전 화면 파일이 남아 있어도 멈추지 않게
 const showErr = (t) => { const e = document.getElementById('joinErr'); if (e) { e.textContent = t; e.style.whiteSpace = 'pre-wrap'; } };
@@ -10,6 +11,7 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 const qs = new URLSearchParams(location.search);
+$('ver').textContent = `버전 ${VERSION}`;
 $('codeIn').value = qs.get('room') || '';
 $('nameIn').value = store.get('hr-name', '');
 if ($('codeIn').value) $('nameIn').focus();
