@@ -1,6 +1,6 @@
 // 폰 핸들: 기울기·페달을 큰 화면으로 보내고, 순위·진동을 받는다
 import { joinRoom } from './net.js';
-const VERSION = '3.1';
+const VERSION = '3.2';
 // 새 버전이 올라왔는데 폰·태블릿이 예전 파일을 기억하고 있으면 한 번 새로 받아온다
 fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then((j) => {
   if (!j?.v || j.v === VERSION) return;
@@ -175,7 +175,9 @@ setInterval(() => {
 
 function checkRotate() {
   const portrait = phase === 'drive' && innerHeight > innerWidth && matchMedia('(pointer: coarse)').matches;
-  $('rotate').classList.toggle('hide', !portrait);
+  const r = document.documentElement; // 운전 중에 세로로 들면 화면을 돌려 가로로 고정
+  r.classList.toggle('rot', portrait);
+  r.style.setProperty('--rw', innerHeight + 'px'); r.style.setProperty('--rh', innerWidth + 'px');
 }
 addEventListener('resize', checkRotate);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) try { navigator.wakeLock?.request('screen').catch(() => {}); } catch {} });

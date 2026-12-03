@@ -67,7 +67,7 @@ button { font: inherit; cursor: pointer; }
 .res-laps { font-size: 14px; color: #5b6475; margin: 6px 0; font-variant-numeric: tabular-nums; }
 .newrec { font-weight: 800; color: #e8a000; }
 
-#rotate { position: fixed; inset: 0; background: #0e1a2b; display: flex; align-items: center; justify-content: center;
+#rotate { display: none !important; position: fixed; inset: 0; background: #0e1a2b; display: flex; align-items: center; justify-content: center;
   text-align: center; font-size: 22px; line-height: 1.6; z-index: 50; }
 
 @media (max-height: 420px) {
@@ -131,7 +131,7 @@ button { font: inherit; cursor: pointer; }
 .plist .pl button.kick { width: auto; margin: 0; padding: 2px 8px; font-size: 13px; background: transparent; color: #8a93a3; }
 .plist .empty { color: #8a93a3; font-size: 14px; padding: 8px 4px; }
 .card button.primary:disabled { opacity: .4; }
-@media (max-width: 600px) { .party-card { flex-direction: column; } .pc-left { flex: none; } }
+@media (max-width: 600px) { html:not(.rot) .party-card { flex-direction: column; } html:not(.rot) .pc-left { flex: none; } }
 
 #pv { position: fixed; inset: 0; pointer-events: none; }
 .pvbox { position: absolute; display: none; }
@@ -166,7 +166,7 @@ button { font: inherit; cursor: pointer; }
 .card .g-colors button { width: 30px; height: 30px; padding: 0; margin: 0; border-radius: 50%; border: 3px solid rgba(0,0,0,.12); }
 .card .g-colors button.on { border-color: #1d2433; transform: scale(1.12); }
 .g-right .primary { margin-top: 10px; }
-@media (max-width: 600px) { .card.garage-card { flex-direction: column; } #gPrev { height: 160px; flex: none; } }
+@media (max-width: 600px) { html:not(.rot) .card.garage-card { flex-direction: column; } html:not(.rot) #gPrev { height: 160px; flex: none; } }
 @media (max-height: 420px) { #gPrev { height: 200px; } }
 
 /* 여럿이 8칸일 때 작은 표시 */
@@ -281,10 +281,10 @@ button { font: inherit; cursor: pointer; }
 
 /* 세로 화면 · 좁은 화면 */
 @media (max-aspect-ratio: 1/1) {
-  .home { grid-template-columns: 1fr; grid-template-rows: auto auto 1fr auto; grid-template-areas: "top" "modes" "side" "bottom"; overflow-y: auto; }
-  .h-shade { background: linear-gradient(180deg, rgba(6,9,15,.9) 0%, rgba(6,9,15,.55) 60%, rgba(6,9,15,.9) 100%); }
-  .h-top { flex-direction: column; }
-  .h-bottom { flex-direction: column; align-items: flex-start; }
+  html:not(.rot) .home { grid-template-columns: 1fr; grid-template-rows: auto auto 1fr auto; grid-template-areas: "top" "modes" "side" "bottom"; overflow-y: auto; }
+  html:not(.rot) .h-shade { background: linear-gradient(180deg, rgba(6,9,15,.9) 0%, rgba(6,9,15,.55) 60%, rgba(6,9,15,.9) 100%); }
+  html:not(.rot) .h-top { flex-direction: column; }
+  html:not(.rot) .h-bottom { flex-direction: column; align-items: flex-start; }
 }
 @media (max-height: 420px) {
   .hm { padding-top: 6px; padding-bottom: 6px; }
@@ -300,3 +300,21 @@ button { font: inherit; cursor: pointer; }
   .hopts span { font-size: 14px; padding: 7px 14px; } .h-hint { font-size: 13px; }
   .h-stats b { font-size: 26px; } .h-stats small { font-size: 12px; } .logo-e { font-size: 14px; }
 }
+
+/* 세로로 든 폰: 화면 전체를 90도 돌려 가로로 고정 */
+html.rot body { position: fixed; top: 0; left: 0; width: var(--rw); height: var(--rh); transform-origin: 0 0; transform: rotate(90deg) translateY(-100%); }
+html.rot .card { max-height: calc(var(--rh) - 32px); }
+html.rot .table { max-height: calc(var(--rh) * .46); }
+html.rot .pod-title { font-size: clamp(26px, calc(var(--rw) * .05), 46px); }
+html.rot .logo-k { font-size: clamp(34px, calc(var(--rw) * .062), 64px); }
+html.rot .hm b { font-size: clamp(20px, calc(var(--rw) * .03), 28px); }
+html.rot .card { padding: 14px 20px; }
+html.rot h1 { font-size: 24px; }
+html.rot .howto { font-size: 13px; padding: 8px 12px; margin-bottom: 8px; }
+html.rot .card button.primary { padding: 10px; }
+html.rot #gPrev { height: 200px; }
+html.rot .hm { padding-top: 6px; padding-bottom: 6px; }
+html.rot .hm b { font-size: 20px; } html.rot .hm i { font-size: 24px; width: 32px; }
+html.rot .logo-k { font-size: 36px; } html.rot .logo-e { margin-top: 2px; }
+html.rot .h-modes { gap: 6px; }
+html.rot .hs { padding: 7px 14px; font-size: 13px; } html.rot .hs.car { font-size: 15px; padding: 8px 16px; }
