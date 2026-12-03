@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-const VERSION = '3.3'; // 바꿀 때마다 올리기 (index.html, controller.html, controller.js도 같이)
+const VERSION = '3.4'; // 바꿀 때마다 올리기 (index.html, controller.html, controller.js도 같이)
 // 새 버전이 올라왔는데 폰·태블릿이 예전 파일을 기억하고 있으면 한 번 새로 받아온다
 fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then((j) => {
   if (!j?.v || j.v === VERSION) return;
@@ -1590,7 +1590,7 @@ function unlockAudio() {
     // 음높이가 불규칙하게 흔들리고(떨림), 소리 크기가 빠르게 떨리게(드르륵) 한다
     const sqIn = noiseSrc();
     const sqG = ac.createGain(); sqG.gain.value = 0;
-    const sqHP = ac.createBiquadFilter(); sqHP.type = 'highpass'; sqHP.frequency.value = 450;
+    const sqHP = ac.createBiquadFilter(); sqHP.type = 'highpass'; sqHP.frequency.value = 300;
     const flut = ac.createGain(); flut.gain.value = 0.75; // 드르륵 떨림
     const fl = ac.createOscillator(), flG = ac.createGain(); fl.type = 'triangle'; fl.frequency.value = 27; flG.gain.value = 0.25; fl.connect(flG); flG.connect(flut.gain); fl.start();
     sqG.connect(flut); flut.connect(sqHP); sqHP.connect(ac.destination);
@@ -1599,7 +1599,7 @@ function unlockAudio() {
     { let a = 0, b = Math.random() * 2 - 1; const seg = Math.floor(ac.sampleRate * 0.11); for (let i = 0; i < wd.length; i++) { if (i % seg === 0) { a = b; b = Math.random() * 2 - 1; } const u = (i % seg) / seg; wd[i] = a + (b - a) * (u * u * (3 - 2 * u)); } }
     const wob = ac.createBufferSource(); wob.buffer = wb; wob.loop = true; const wobG = ac.createGain(); wobG.gain.value = 45; wob.connect(wobG); wob.start();
     const sqF = [];
-    for (const [f, q, g] of [[760, 30, 13], [1520, 34, 8], [2280, 36, 4.5], [3040, 40, 2.2], [1100, 3, 0.45]]) {
+    for (const [f, q, g] of [[540, 26, 13], [1080, 30, 7], [1620, 34, 3], [2160, 38, 1.2], [800, 3, 0.4]]) {
       const b = ac.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q;
       const gg = ac.createGain(); gg.gain.value = g;
       sqIn.connect(b); b.connect(gg); gg.connect(sqG); wobG.connect(b.detune); sqF.push([b, f]);
@@ -1618,7 +1618,7 @@ function squealSound(level, v) {
   if (!eng?.sqG) return;
   const t = ac.currentTime;
   const on = level > 0.08 && v > 8;
-  eng.sqG.gain.setTargetAtTime(on ? Math.min(0.16, 0.04 + level * 0.14) : 0, t, on ? 0.04 : 0.09);
+  eng.sqG.gain.setTargetAtTime(on ? Math.min(0.13, 0.035 + level * 0.11) : 0, t, on ? 0.04 : 0.09);
   const k = 0.9 + Math.min(1, level) * 0.16 + Math.min(1, v / 60) * 0.06; // 세게 미끄러질수록·빠를수록 살짝 높게
   for (const [b, f] of eng.sqF) b.frequency.setTargetAtTime(f * k, t, 0.12);
 }
