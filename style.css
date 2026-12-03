@@ -204,3 +204,98 @@ button { font: inherit; cursor: pointer; }
 #podOk { pointer-events: auto; margin-top: 10px; border: 0; border-radius: 999px; background: #e8402a; color: #fff; font: inherit; font-weight: 900; font-size: 17px; padding: 12px 26px; box-shadow: 0 4px 0 #8c2414; }
 .pod-names { margin-top: auto; }
 .pod-names .dot { width: 14px; height: 14px; border-radius: 50%; display: inline-block; border: 2px solid rgba(255,255,255,.6); }
+
+/* ===== 시작 화면 (게임 메뉴) ===== */
+.home { position: fixed; inset: 0; z-index: 5; color: #fff; overflow: hidden;
+  padding: max(14px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+  display: grid; grid-template-columns: minmax(280px, 42%) 1fr; grid-template-rows: auto 1fr auto; gap: 8px 16px;
+  grid-template-areas: "top top" "modes side" "bottom bottom"; }
+.h-shade { position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(90deg, rgba(6,9,15,.92) 0%, rgba(6,9,15,.72) 34%, rgba(6,9,15,0) 62%),
+              linear-gradient(0deg, rgba(6,9,15,.85) 0%, rgba(6,9,15,0) 26%); }
+.h-checker { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; pointer-events: none; opacity: .9;
+  background: repeating-linear-gradient(90deg, #fff 0 12px, #111 12px 24px); }
+.home .verb { background: #e8402a; font-size: 11px; padding: 2px 7px; border-radius: 4px; font-weight: 800; transform: skewX(-10deg); }
+
+.h-top { grid-area: top; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.logo { animation: hIn .5s ease-out both; }
+.logo-k { font-family: "Black Han Sans", "Apple SD Gothic Neo", sans-serif; font-size: clamp(34px, 6.2vw, 64px); line-height: .95;
+  font-style: italic; transform: skewX(-8deg); letter-spacing: -1px; color: #fff;
+  text-shadow: 3px 3px 0 #e8402a, 6px 6px 0 rgba(0,0,0,.35); }
+.logo-k em { font-style: normal; color: #ffcc00; margin-left: .12em; }
+.logo-e { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-weight: 900; font-style: italic; letter-spacing: 4px; font-size: 12px; color: #c9d1de; }
+.logo-e span:first-child { padding-left: 34px; position: relative; }
+.logo-e span:first-child::before { content: ""; position: absolute; left: 0; top: 50%; width: 26px; height: 3px; background: #e8402a; box-shadow: 0 -5px 0 #ffcc00; transform: translateY(-50%) skewX(-30deg); }
+
+.h-stats { display: flex; gap: 6px; animation: hIn .5s .15s ease-out both; }
+.h-stats div { background: rgba(6,9,15,.7); border-left: 3px solid #ffcc00; padding: 5px 12px 6px; transform: skewX(-12deg); min-width: 70px; }
+.h-stats small, .h-stats b { display: block; transform: skewX(12deg); }
+.h-stats small { font-size: 10px; letter-spacing: 1px; color: #9aa6b8; font-weight: 800; }
+.h-stats b { font-family: "Black Han Sans", sans-serif; font-weight: 400; font-size: 20px; font-variant-numeric: tabular-nums; }
+
+.h-modes { grid-area: modes; display: flex; flex-direction: column; gap: 8px; justify-content: center; min-height: 0; }
+.hm { position: relative; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 12px; align-items: center;
+  text-align: left; border: 0; color: #fff; padding: 9px 18px 9px 14px; background: linear-gradient(90deg, rgba(232,64,42,.95), rgba(170,34,20,.92));
+  clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%); transition: transform .12s, filter .12s;
+  animation: hIn .45s ease-out both; }
+.hm:nth-child(2) { animation-delay: .07s; background: linear-gradient(90deg, rgba(28,36,52,.96), rgba(20,26,38,.92)); }
+.hm:nth-child(3) { animation-delay: .14s; }
+.hm.gold { background: linear-gradient(90deg, #ffcc00, #e0a400); color: #1a1405; }
+.hm:hover, .hm:focus-visible { transform: translateX(6px); filter: brightness(1.1); outline: none; }
+.hm:active { transform: translateX(6px) scale(.98); }
+.hm i { grid-row: 1 / 3; font-style: italic; font-family: "Black Han Sans", sans-serif; font-size: 30px; opacity: .45; width: 40px; }
+.hm b { font-family: "Black Han Sans", sans-serif; font-weight: 400; font-size: clamp(20px, 3vw, 28px); line-height: 1.05; font-style: italic; letter-spacing: -.3px; }
+.hm span { font-size: 12px; font-weight: 700; opacity: .85; }
+.hm:nth-child(2) { border-left: 4px solid #ffcc00; }
+
+.hseg { display: flex; align-items: center; gap: 4px; margin-top: 2px; animation: hIn .45s .2s ease-out both; }
+.hseg span { font-size: 11px; font-weight: 900; letter-spacing: 1px; color: #9aa6b8; margin-right: 6px; }
+.hseg button { border: 0; background: rgba(255,255,255,.1); color: #c9d1de; font-weight: 800; font-size: 13px; padding: 6px 14px; transform: skewX(-12deg); }
+.hseg button.on { background: #fff; color: #111; }
+
+.h-side { grid-area: side; display: flex; flex-direction: column; align-items: flex-end; justify-content: flex-end; gap: 6px; }
+.hs { border: 0; color: #fff; font-weight: 800; font-size: 14px; padding: 9px 18px; background: rgba(6,9,15,.72);
+  border-right: 3px solid #e8402a; transform: skewX(-12deg); display: flex; align-items: center; gap: 8px; backdrop-filter: blur(4px);
+  transition: transform .12s, background .12s; animation: hInR .45s .1s ease-out both; }
+.hs > * { transform: none; }
+.hs:hover { background: rgba(232,64,42,.85); }
+.hs small { font-size: 11px; color: #9aa6b8; font-weight: 800; }
+.hs.car { font-size: 17px; font-family: "Black Han Sans", sans-serif; font-weight: 400; border-right-color: #ffcc00; padding: 10px 20px; }
+.hs.car small { font-family: -apple-system, "Apple SD Gothic Neo", sans-serif; font-weight: 800; }
+.hs .dot { width: 14px; height: 14px; border-radius: 50%; display: inline-block; border: 2px solid rgba(255,255,255,.7); }
+
+.h-bottom { grid-area: bottom; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding-bottom: 4px; }
+.hopts { display: flex; gap: 6px; flex-wrap: wrap; }
+.hopts label { display: block; cursor: pointer; margin: 0; }
+.hopts input { position: absolute; opacity: 0; pointer-events: none; }
+.hopts span { display: inline-block; font-size: 12px; font-weight: 800; padding: 5px 11px; background: rgba(255,255,255,.08); color: #8792a4;
+  border: 1px solid rgba(255,255,255,.14); transform: skewX(-12deg); transition: background .12s, color .12s; }
+.hopts span::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #4b5363; margin-right: 6px; vertical-align: 1px; }
+.hopts input:checked + span { background: rgba(255,255,255,.16); color: #fff; border-color: rgba(255,255,255,.35); }
+.hopts input:checked + span::before { background: #3ddc6a; box-shadow: 0 0 6px #3ddc6a; }
+.h-hint { margin: 0; font-size: 11px; color: #8792a4; font-weight: 700; }
+
+@keyframes hIn { from { opacity: 0; transform: translateX(-24px); } }
+@keyframes hInR { from { opacity: 0; transform: translateX(24px) skewX(-12deg); } }
+
+/* 세로 화면 · 좁은 화면 */
+@media (max-aspect-ratio: 1/1) {
+  .home { grid-template-columns: 1fr; grid-template-rows: auto auto 1fr auto; grid-template-areas: "top" "modes" "side" "bottom"; overflow-y: auto; }
+  .h-shade { background: linear-gradient(180deg, rgba(6,9,15,.9) 0%, rgba(6,9,15,.55) 60%, rgba(6,9,15,.9) 100%); }
+  .h-top { flex-direction: column; }
+  .h-bottom { flex-direction: column; align-items: flex-start; }
+}
+@media (max-height: 420px) {
+  .hm { padding-top: 6px; padding-bottom: 6px; }
+  .hm b { font-size: 20px; } .hm i { font-size: 24px; width: 32px; }
+  .logo-k { font-size: 36px; } .logo-e { margin-top: 2px; }
+  .h-modes { gap: 6px; }
+  .hs { padding: 7px 14px; font-size: 13px; } .hs.car { font-size: 15px; padding: 8px 16px; }
+}
+@media (min-height: 640px) and (min-aspect-ratio: 1/1) {
+  .hm { padding: 14px 26px 14px 18px; } .hm span { font-size: 14px; } .hm i { font-size: 36px; width: 48px; }
+  .h-modes { gap: 12px; } .hseg button { font-size: 15px; padding: 8px 18px; }
+  .hs { font-size: 16px; padding: 11px 22px; } .hs.car { font-size: 20px; }
+  .hopts span { font-size: 14px; padding: 7px 14px; } .h-hint { font-size: 13px; }
+  .h-stats b { font-size: 26px; } .h-stats small { font-size: 12px; } .logo-e { font-size: 14px; }
+}

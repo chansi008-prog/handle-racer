@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-const VERSION = '2.6'; // 바꿀 때마다 올리기 (index.html, controller.html, controller.js도 같이)
+const VERSION = '2.7'; // 바꿀 때마다 올리기 (index.html, controller.html, controller.js도 같이)
 // 새 버전이 올라왔는데 폰·태블릿이 예전 파일을 기억하고 있으면 한 번 새로 받아온다
 fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then((j) => {
   if (!j?.v || j.v === VERSION) return;
@@ -1312,9 +1312,10 @@ function setMsg(text, ms = 1200, small = false) {
 }
 function refreshHome() {
   const bits = [];
-  if (bestLap) bits.push(`최고 랩 <b>${fmt(bestLap)}</b>`);
-  if (wins) bits.push(`리얼 레이싱 우승 <b>${wins}</b>회`);
-  $('homeBest').innerHTML = bits.join(' · ');
+  bits.push(`<div><small>최고 랩</small><b>${bestLap ? fmt(bestLap) : '--:--'}</b></div>`);
+  bits.push(`<div><small>우승</small><b>${wins}</b></div>`);
+  if (season && season.round > 0 && season.round < SEASON_N) bits.push(`<div><small>시즌</small><b>${season.round}/${SEASON_N}</b></div>`);
+  $('homeBest').innerHTML = bits.join('');
   $('seasonSub').textContent = season && season.round > 0 && season.round < SEASON_N ? `${season.round}/${SEASON_N}경기 · 내 점수 ${season.pts[ME_KEY]}점` : `${SEASON_N}경기 · 점수 모아 챔피언`;
   for (const b of $('diffSeg').querySelectorAll('button')) b.classList.toggle('on', +b.dataset.d === diff);
 }
@@ -1689,7 +1690,7 @@ function goHome() {
 }
 /* ---------------- 차고 (내 차 고르기) ---------------- */
 let gar = null;
-function carLabel() { $('carBtn').innerHTML = `<i class="dot" style="background:${myColor}"></i>${SHAPES[myShape].icon} 내 차 · ${SHAPES[myShape].name} · ${viewOut ? '차 밖 시점' : '차 안 시점'}`; }
+function carLabel() { $('carBtn').innerHTML = `<i class="dot" style="background:${myColor}"></i><small>내 차</small>${SHAPES[myShape].name}<small>${viewOut ? '차 밖' : '차 안'}</small>`; }
 function openGarage() {
   showOnly('garage');
   if (!gar) {
@@ -2178,7 +2179,7 @@ function poseMesh(m, c) {
   m.position.set(c.x, 0, c.z); m.rotation.y = c.h;
   const b = m.userData.body; if (b) { b.rotation.y = -c.da; b.rotation.z = clamp(c.lgS, -1, 1) * 0.045; }
 }
-let last = performance.now(), gaugeT = 0, miniT = 0, deltaT = 0, lastGear = 1, mirrorFlip = 0;
+let homeT = 0, last = performance.now(), gaugeT = 0, miniT = 0, deltaT = 0, lastGear = 1, mirrorFlip = 0;
 function resize() {
   renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
@@ -2206,8 +2207,14 @@ function frame(now) {
   const roll = levelOn && gotMotion ? -tilt : 0;
   me.camH += wrap(me.h - me.da * 0.5 - me.camH) * Math.min(1, dt * 4.5);
   rig.position.set(me.x, 0, me.z);
-  cockpit.visible = !viewOut; myMesh.visible = viewOut;
-  if (viewOut) {
+  const showcase = state === 'home'; // 시작 화면: 내 차를 천천히 돌며 보여 준다
+  cockpit.visible = !viewOut && !showcase; myMesh.visible = viewOut || showcase;
+  if (showcase) {
+    homeT += dt; poseMesh(myMesh, me);
+    rig.rotation.y = me.h + 2.3 + Math.sin(homeT * 0.12) * 0.9;
+    camera.position.set(-2.9, 1.9, 10.5); camera.rotation.set(-0.1, 0, 0);
+    camera.fov = 38;
+  } else if (viewOut) {
     poseMesh(myMesh, me);
     rig.rotation.y = me.camH;
     const back = 7.2 + me.v * 0.035, up = 2.7 + (myShape === 2 ? 0.5 : 0);

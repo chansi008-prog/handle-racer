@@ -10,7 +10,9 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=2.6">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=swap">
+<link rel="stylesheet" href="style.css?v=2.7">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body>
@@ -48,38 +50,39 @@
 </div>
 
 <!-- 시작 화면 -->
-<div id="home" class="card-wrap">
-  <div class="card">
-    <h1>핸들 레이싱 <span class="verb" id="ver"></span></h1>
-    <p class="sub">폰을 핸들처럼 잡고 돌려서 운전해요 · 오른쪽 엄지 가속, 왼쪽 엄지 브레이크</p>
-    <div class="modes">
-      <button id="ttBtn" class="mode">
-        <b>⏱ 기록 도전</b><span>3바퀴 · 유령과 대결</span>
-      </button>
-      <button id="realBtn" class="mode real">
-        <b>🏁 리얼 레이싱</b><span>퀄리파잉 → 결승</span>
-      </button>
-      <button id="seasonBtn" class="mode season">
-        <b>🏆 시즌</b><span id="seasonSub">5경기 · 점수 모아 챔피언</span>
-      </button>
+<div id="home" class="home">
+  <div class="h-shade"></div>
+  <div class="h-top">
+    <div class="logo">
+      <div class="logo-k">핸들<em>레이싱</em></div>
+      <div class="logo-e"><span>HANDLE RACING</span><span class="verb" id="ver"></span></div>
     </div>
-    <div class="seg" id="diffSeg" aria-label="상대 실력">
-      <span>상대 실력</span>
-      <button data-d="0">쉬움</button><button data-d="1">보통</button><button data-d="2">어려움</button>
-    </div>
-    <button id="carBtn" class="sec car"></button>
-    <button id="partyBtn" class="sec party">📺 큰 화면 + 폰 핸들 (여럿이)</button>
-    <button id="boardBtn" class="sec">🏆 한 바퀴 순위표</button>
-    <div class="opts">
-      <label><input type="checkbox" id="optLevel"> 화면 수평 유지</label>
-      <label><input type="checkbox" id="optAuto"> 자동 가속</label>
-      <label><input type="checkbox" id="optVib"> 진동</label>
-      <label><input type="checkbox" id="optWx"> 날씨 랜덤</label>
-      <label><input type="checkbox" id="optMusic"> 음악</label>
-    </div>
-    <div id="homeBest" class="best"></div>
-    <p class="tiny" id="deskHint">컴퓨터에서는 ← → 방향키, ↑ 가속, ↓ 브레이크</p>
+    <div class="h-stats" id="homeBest"></div>
   </div>
+  <div class="h-modes">
+    <button id="ttBtn" class="hm"><i>01</i><b>기록 도전</b><span>3바퀴 · 유령 차와 대결</span></button>
+    <button id="realBtn" class="hm"><i>02</i><b>리얼 레이싱</b><span>퀄리파잉 → 결승 · 8대</span></button>
+    <button id="seasonBtn" class="hm gold"><i>03</i><b>시즌</b><span id="seasonSub">5경기 · 점수 모아 챔피언</span></button>
+    <div class="hseg" id="diffSeg" aria-label="상대 실력">
+      <span>상대</span><button data-d="0">쉬움</button><button data-d="1">보통</button><button data-d="2">어려움</button>
+    </div>
+  </div>
+  <div class="h-side">
+    <button id="carBtn" class="hs car"></button>
+    <button id="partyBtn" class="hs">큰 화면 + 폰 핸들 <small>여럿이</small></button>
+    <button id="boardBtn" class="hs">한 바퀴 순위표</button>
+  </div>
+  <div class="h-bottom">
+    <div class="hopts">
+      <label><input type="checkbox" id="optLevel"><span>수평 유지</span></label>
+      <label><input type="checkbox" id="optAuto"><span>자동 가속</span></label>
+      <label><input type="checkbox" id="optVib"><span>진동</span></label>
+      <label><input type="checkbox" id="optWx"><span>날씨 랜덤</span></label>
+      <label><input type="checkbox" id="optMusic"><span>음악</span></label>
+    </div>
+    <p class="h-hint" id="deskHint">컴퓨터: ← → 핸들 · ↑ 가속 · ↓ 브레이크</p>
+  </div>
+  <div class="h-checker"></div>
 </div>
 
 <!-- 차고 -->
@@ -186,6 +189,6 @@
 <div id="rotate" class="hide"><div>📱↻<br>폰을 <b>가로</b>로 돌려 주세요</div></div>
 
 <script src="qrcode.min.js"></script>
-<script type="module" src="game.js?v=2.6"></script>
+<script type="module" src="game.js?v=2.7"></script>
 </body>
 </html>
