@@ -1,6 +1,6 @@
 // 폰 핸들: 기울기·페달을 큰 화면으로 보내고, 순위·진동을 받는다
 import { joinRoom } from './net.js';
-const VERSION = '2.2';
+const VERSION = '2.3';
 // 새 버전이 올라왔는데 폰·태블릿이 예전 파일을 기억하고 있으면 한 번 새로 받아온다
 fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then((j) => {
   if (!j?.v || j.v === VERSION) return;

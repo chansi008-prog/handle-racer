@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-const VERSION = '2.2'; // 바꿀 때마다 올리기 (index.html, controller.html, controller.js도 같이)
+const VERSION = '2.3'; // 바꿀 때마다 올리기 (index.html, controller.html, controller.js도 같이)
 // 새 버전이 올라왔는데 폰·태블릿이 예전 파일을 기억하고 있으면 한 번 새로 받아온다
 fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then((j) => {
   if (!j?.v || j.v === VERSION) return;
@@ -351,6 +351,37 @@ function numberTex(n) { // 문짝 번호판
     c.fillStyle = '#111'; c.font = 'bold 34px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(n), 32, 34);
   }));
 }
+// 스폰서·팀 스티커 (가상의 이름들: 우리 앱 이름을 스폰서처럼)
+const STK = {
+  hr: [512, 96, (c, w, h) => { c.font = 'italic 900 64px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.lineWidth = 10; c.strokeStyle = '#111'; c.strokeText('HANDLE RACING', w / 2, h / 2 + 2); c.fillStyle = '#fff'; c.fillText('HANDLE RACING', w / 2, h / 2 + 2);
+    c.fillStyle = '#e8402a'; c.fillRect(30, h - 12, 120, 8); }],
+  jc: [512, 128, (c, w, h) => { c.fillStyle = '#fff'; c.beginPath(); c.roundRect(6, 10, w - 12, h - 20, 24); c.fill();
+    c.fillStyle = '#e8402a'; c.beginPath(); c.arc(70, h / 2, 34, 0, Math.PI * 2); c.fill(); c.fillStyle = '#2fae5a'; c.fillRect(64, 20, 12, 22);
+    c.fillStyle = '#1d7a3a'; c.font = '900 72px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('제철한입', w / 2 + 40, h / 2 + 4); }],
+  kb: [256, 128, (c, w, h) => { c.fillStyle = '#ffd21a'; c.fillRect(0, 0, w, h); c.fillStyle = '#111'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.font = '900 64px sans-serif'; c.fillText('깨방', w / 2, 52); c.font = 'bold 22px sans-serif'; c.fillText('BREAK ROOM', w / 2, 102); }],
+  rd: [512, 128, (c, w, h) => { c.font = 'italic 900 80px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.lineWidth = 10; c.strokeStyle = '#111'; c.strokeText('런닥 RUN', w / 2, h / 2); c.fillStyle = '#7fe0ff'; c.fillText('런닥 RUN', w / 2, h / 2); }],
+  bab: [512, 128, (c, w, h) => { c.fillStyle = '#111'; c.beginPath(); c.roundRect(4, 8, w - 8, h - 16, 18); c.fill();
+    c.fillStyle = '#fff'; c.font = '900 70px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('오늘의 밥', w / 2, h / 2 + 4); }],
+  yut: [512, 128, (c, w, h) => { c.font = '900 84px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.lineWidth = 10; c.strokeStyle = '#111'; c.strokeText('윷판', w / 2, h / 2); c.fillStyle = '#fff'; c.fillText('윷판', w / 2, h / 2); }],
+  logo: [256, 256, (c, w, h) => { c.fillStyle = '#fff'; c.beginPath(); c.arc(128, 128, 120, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#111'; c.beginPath(); c.arc(128, 128, 104, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = '#fff'; c.lineWidth = 14; c.beginPath(); c.arc(128, 128, 78, 0, Math.PI * 2); c.stroke();
+    c.beginPath(); c.moveTo(50, 128); c.lineTo(206, 128); c.moveTo(128, 128); c.lineTo(128, 206); c.stroke();
+    c.fillStyle = '#e8402a'; c.beginPath(); c.arc(128, 128, 22, 0, Math.PI * 2); c.fill(); }],
+};
+const stkMats = new Map();
+function stickerMat(t) {
+  if (!stkMats.has(t)) {
+    const tex = typeof t === 'string' ? canvasTex(STK[t][0], STK[t][1], STK[t][2]) : t;
+    const m = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.4, roughness: 0.35, metalness: 0.15, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    stkMats.set(t, m); SHARED.add(m);
+  }
+  return stkMats.get(t);
+}
 const _o = new THREE.Object3D();
 const calMat = new THREE.MeshStandardMaterial({ color: '#d8261b', roughness: 0.5 });
 const darkMetal = new THREE.MeshStandardMaterial({ color: '#4a4f57', roughness: 0.45, metalness: 0.7 });
@@ -462,6 +493,7 @@ function buildCar(g, color, ghost, shape) {
   const plate = (z, y, s = 1) => { add(box(0.52, 0.12, 0.02), plateMat, 0, y, z); add(box(0.55, 0.14, 0.015), trimMat, 0, y, z - s * 0.006); };
   const num = 1 + Math.floor(Math.random() * 98);
   const decals = []; // [x절대값, y, z, 크기]
+  const stickers = []; // { from, dir, w, h, tex, up, sym }
 
   // 도로 차 공통: 몸통 + 실내(유리) + 옆창 + 앞뒤 유리
   function roadCar(S) {
@@ -523,7 +555,18 @@ function buildCar(g, color, ghost, shape) {
       arm(s * 0.25, 0.5, wz - 0.2, hubX, R + 0.08, wz); arm(s * 0.25, 0.5, wz + 0.2, hubX, R + 0.08, wz);
       wheel(s * 1.0, wz, R, tw, { rim: trimMat, spokes: 10, cap: calMat, rimK: 0.62 });
     });
-    decals.push([0.215, 0.5, -1.6, 0.26]);
+    const X = [-1, 0, 0], D = [0, -1, 0], F = [0, 0, -1];
+    stickers.push(
+      { from: [2, 0.4, 0.55], dir: X, w: 0.9, h: 0.225, tex: 'jc', sym: 1 },      // 옆 공기 흡입구
+      { from: [2, 0.86, 1.05], dir: X, w: 0.7, h: 0.13, tex: 'hr', sym: 1 },      // 엔진 덮개 옆
+      { from: [2, 0.92, 2.2], dir: X, w: 0.56, h: 0.28, tex: 'kb', sym: 1 },      // 뒷날개 옆판
+      { from: [2, 0.21, -2.74], dir: X, w: 0.5, h: 0.125, tex: 'rd', sym: 1 },    // 앞날개 옆판
+      { from: [0.55, 2, -2.92], dir: D, w: 0.48, h: 0.12, tex: 'bab', up: F, sym: 1 }, // 앞날개 위
+      { from: [0, 2, 2.14], dir: D, w: 1.3, h: 0.24, tex: 'hr', up: F },          // 뒷날개 위
+      { from: [0, 2, -2.05], dir: D, w: 0.28, h: 0.28, tex: 'logo', up: F },      // 코 위 팀 로고
+      { from: [0, 2, -1.25], dir: D, w: 0.4, h: 0.1, tex: 'yut', up: F },         // 코 위
+      { from: [0.8, 0.46, -0.95], dir: X, w: 0.26, h: 0.26, tex: numberTex(num), sym: 1 }, // 번호
+    );
   } else if (shape === 2) { // ───── SUV ─────
     const S = {
       W: 2.0, CW: 1.9, bs: 0.06, bt: 0.07, cbs: 0.05, cbt: 0.06, clr: 0.3, archGap: 0.05, track: 1.78, tw: 0.34,
@@ -671,6 +714,19 @@ function buildCar(g, color, ghost, shape) {
     list.forEach((x) => x.dispose());
     if (!geo) continue;
     g.add(new THREE.Mesh(geo, mat));
+  }
+  // 스티커: 바깥에서 쏴서 처음 닿은 면에 붙인다
+  if (stickers.length && !ghost) {
+    const hit = g.children.filter((m) => m.isMesh), rc = new THREE.Raycaster(), M = new THREE.Matrix4(), O = new THREE.Vector3();
+    for (const k of stickers) for (const s of k.sym ? [-1, 1] : [1]) {
+      rc.set(new THREE.Vector3(k.from[0] * s, k.from[1], k.from[2]), new THREE.Vector3(k.dir[0] * s, k.dir[1], k.dir[2]).normalize());
+      const h = rc.intersectObjects(hit, false)[0]; if (!h) continue;
+      const n = h.face.normal.clone().normalize();
+      const p = new THREE.Mesh(new THREE.PlaneGeometry(k.w, k.h), stickerMat(k.tex));
+      p.position.copy(h.point).addScaledVector(n, 0.006);
+      M.lookAt(n, O, new THREE.Vector3(...(k.up || [0, 1, 0]))); p.quaternion.setFromRotationMatrix(M);
+      g.add(p);
+    }
   }
   // 문짝 번호 (양쪽)
   if (decals.length && !ghost) {
