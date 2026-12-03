@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-const VERSION = '2.8'; // 바꿀 때마다 올리기 (index.html, controller.html, controller.js도 같이)
+const VERSION = '2.9'; // 바꿀 때마다 올리기 (index.html, controller.html, controller.js도 같이)
 // 새 버전이 올라왔는데 폰·태블릿이 예전 파일을 기억하고 있으면 한 번 새로 받아온다
 fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then((j) => {
   if (!j?.v || j.v === VERSION) return;
@@ -328,15 +328,15 @@ mirrorCam.position.set(0, 1.3, 0.3); mirrorCam.rotation.y = Math.PI;
 rig.add(mirrorCam);
 
 /* ---------------- 차 모형 (5가지 모양) ---------------- */
-// 블렌더로 만든 포뮬러 모형 (models/formula.glb). 못 읽으면 예전 모양으로
-const F1_PARTS = await (async () => {
+// 블렌더로 만든 차 모형 (models/car0~4.glb, 만든 코드는 models/*_blender.py). 못 읽으면 예전 코드 모양으로
+const CAR_PARTS = await Promise.all([0, 1, 2, 3, 4].map(async (i) => {
   try {
-    const gl = await new GLTFLoader().loadAsync('models/formula.glb?v=' + VERSION);
+    const gl = await new GLTFLoader().loadAsync(`models/car${i}.glb?v=` + VERSION);
     const out = []; gl.scene.updateMatrixWorld(true);
     gl.scene.traverse((o) => { if (o.isMesh) out.push([o.geometry.clone().applyMatrix4(o.matrixWorld), o.material.name]); });
     return out;
-  } catch (e) { console.warn('포뮬러 모형을 못 읽음', e); return null; }
-})();
+  } catch (e) { console.warn(`차 모형 ${i}을 못 읽음`, e); return null; }
+}));
 // 차종별 특징: top 최고속도, acc 가속, turn 방향 전환, grip 커브 접지, off 풀밭, rain 빗길, mass 무게(부딪힘)
 const SHAPES = [
   { name: '스포츠카', icon: '🏎️', eye: 1.15, desc: '뭐든 고르게 잘하는 차', st: { top: 1.0, acc: 1.0, turn: 1.0, grip: 1.0, off: 1.0, rain: 1.0, mass: 1.0 } },
@@ -527,11 +527,14 @@ function buildCar(g, color, ghost, shape) {
   const seam = (hx, u, y0, y1) => sym((s) => add(box(0.008, y1 - y0, 0.012), trimMat, s * (hx(u, (y0 + y1) / 2) + 0.001), (y0 + y1) / 2, u));
   const handle = (hx, u, y) => sym((s) => add(box(0.02, 0.03, 0.16), chromeMat, s * (hx(u, y) + 0.008), y, u));
 
-  if (shape === 1 && F1_PARTS) { // ───── 포뮬러 (블렌더 모형) ─────
-    const M = { paint, carbon: trimMat, tire: tireMat, band: bandMat, rim: darkMetal, cal: calMat, glass: glassMat, helmet: mk1('#ffcc00'), tail: tailMat, dark: linerMat };
-    for (const [geo, k] of F1_PARTS) add(geo, M[k] || trimMat);
+  if (CAR_PARTS[shape]) { // ───── 블렌더 모형 ─────
+    const M = { paint, carbon: trimMat, tire: tireMat, band: bandMat, rim: darkMetal, cal: calMat, glass: glassMat, helmet: mk1('#ffcc00'), tail: tailMat, dark: linerMat,
+      chrome: chromeMat, white: whiteMat, lamp: lampMat, plate: plateMat };
+    for (const [geo, k] of CAR_PARTS[shape]) add(geo, M[k] || trimMat);
     const X = [-1, 0, 0], D = [0, -1, 0], F = [0, 0, -1];
-    stickers.push(
+    if (shape === 0) stickers.push({ from: [2, 0.5, 0.0], dir: X, w: 0.4, h: 0.4, tex: numberTex(num), sym: 1 });
+    if (shape === 3) stickers.push({ from: [2, 0.42, 0.0], dir: X, w: 0.32, h: 0.32, tex: numberTex(num), sym: 1 });
+    if (shape === 1) stickers.push(
       { from: [2, 0.4, -0.3], dir: X, w: 0.9, h: 0.2, tex: 'jc', sym: 1 },        // 옆 공기 흡입구
       { from: [2, 0.56, 0.95], dir: X, w: 0.62, h: 0.12, tex: 'hr', sym: 1 },     // 엔진 덮개 옆
       { from: [2, 0.92, 2.22], dir: X, w: 0.5, h: 0.25, tex: 'kb', sym: 1 },      // 뒷날개 옆판
