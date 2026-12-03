@@ -1,4 +1,4 @@
-// 영화 같은 레이싱 음악 — 파일 없이 브라우저에서 직접 합성 (직접 만든 곡이라 저작권 걱정 없음)
+// 박진감 있는 레이싱 음악 5곡 — 파일 없이 브라우저에서 직접 합성 (직접 만든 곡이라 저작권 걱정 없음)
 // 단계: 0 = 긴장 (출발 대기, 심장 박동), 1 = 레이스, 2 = 마지막 바퀴 (빨라지고 주제 선율)
 export function createMusic(ac, dest = ac.destination) {
   const out = ac.createGain(); out.gain.value = 0;
@@ -94,15 +94,49 @@ export function createMusic(ac, dest = ac.destination) {
     n.connect(f); f.connect(g); route(g, 0.3); n.start(t); n.stop(t + dur + 0.05);
   }
 
-  /* ---- 곡 (D단조: Dm – B♭ – F – C) ---- */
-  const ROOT = [38, 34, 41, 36];
-  const CH = [[50, 53, 57, 62], [46, 50, 53, 58], [53, 57, 60, 65], [48, 52, 55, 60]];
-  // 주제 선율 (8분음표, 0 = 쉼)
-  const THEME = [
-    [69, 0, 74, 0, 76, 77, 0, 76], [74, 0, 0, 70, 72, 74, 0, 0],
-    [72, 0, 77, 0, 76, 72, 0, 69], [67, 0, 72, 0, 76, 0, 74, 0],
+  function pluck(t, m, dur, v = 1) { // 짧게 튕기는 신스 (아르페지오)
+    const f = ac.createBiquadFilter(), g = ac.createGain();
+    f.type = 'lowpass'; f.Q.value = 4; f.frequency.setValueAtTime(3800, t); f.frequency.exponentialRampToValueAtTime(700, t + dur);
+    env(g, t, 0.004, 0.06 * v, dur * 0.6, dur * 0.4);
+    f.connect(g); route(g, 0.28);
+    for (const [type, d] of [['square', -6], ['sawtooth', 6]]) {
+      const o = ac.createOscillator(); o.type = type; o.frequency.value = mtof(m); o.detune.value = d;
+      o.connect(f); o.start(t); o.stop(t + dur + 0.1);
+    }
+  }
+
+  /* ---- 곡 5개: 경주마다 하나를 골라 튼다 (모두 직접 만든 곡) ---- */
+  const SONGS = [
+    { // 영화 (D단조: Dm – B♭ – F – C)
+      bpm: [116, 128, 138], groove: 'epic', root: [38, 34, 41, 36],
+      ch: [[50, 53, 57, 62], [46, 50, 53, 58], [53, 57, 60, 65], [48, 52, 55, 60]],
+      theme: [[69, 0, 74, 0, 76, 77, 0, 76], [74, 0, 0, 70, 72, 74, 0, 0], [72, 0, 77, 0, 76, 72, 0, 69], [67, 0, 72, 0, 76, 0, 74, 0]],
+    },
+    { // 질주 (E단조: Em – C – G – D) 옥타브로 튀는 베이스, 쿵쿵 네 박
+      bpm: [124, 142, 154], groove: 'pump', root: [40, 36, 43, 38],
+      ch: [[52, 55, 59, 64], [48, 52, 55, 60], [55, 59, 62, 67], [50, 54, 57, 62]],
+      theme: [[76, 0, 79, 0, 83, 0, 81, 79], [76, 0, 0, 72, 76, 79, 0, 0], [74, 0, 79, 0, 83, 0, 86, 0], [81, 0, 78, 0, 74, 76, 78, 0]],
+    },
+    { // 천둥 (A단조: Am – G – F – E) 말발굽 베이스, 록 드럼
+      bpm: [112, 134, 148], groove: 'rock', root: [33, 31, 29, 28],
+      ch: [[57, 60, 64, 69], [55, 59, 62, 67], [53, 57, 60, 65], [52, 56, 59, 64]],
+      theme: [[81, 0, 0, 76, 81, 83, 84, 0], [83, 0, 79, 0, 74, 0, 79, 0], [77, 0, 81, 0, 84, 0, 81, 77], [76, 0, 80, 0, 83, 0, 80, 0]],
+    },
+    { // 네온 (C단조: Cm – A♭ – E♭ – B♭) 16분 아르페지오
+      bpm: [118, 132, 144], groove: 'synth', root: [36, 32, 39, 34],
+      ch: [[48, 51, 55, 60], [44, 48, 51, 56], [51, 55, 58, 63], [46, 50, 53, 58]],
+      theme: [[72, 0, 75, 0, 79, 0, 77, 75], [72, 0, 0, 68, 72, 75, 0, 0], [70, 0, 75, 0, 79, 0, 82, 0], [77, 0, 74, 0, 70, 72, 74, 0]],
+    },
+    { // 폭풍 (F#단조: F#m – D – A – E) 빠른 브레이크비트
+      bpm: [128, 152, 170], groove: 'break', root: [42, 38, 33, 40],
+      ch: [[54, 57, 61, 66], [50, 54, 57, 62], [57, 61, 64, 69], [52, 56, 59, 64]],
+      theme: [[78, 0, 81, 0, 85, 0, 83, 81], [78, 0, 0, 74, 78, 81, 0, 0], [76, 0, 81, 0, 85, 0, 88, 0], [83, 0, 80, 0, 76, 78, 80, 0]],
+    },
   ];
-  const BPM = [116, 128, 138];
+  let song = SONGS[0], lastSong = -1;
+  let forced = -1;
+  function pickSong() { let i; if (forced >= 0) { i = forced; forced = -1; lastSong = i; song = SONGS[i]; return; } do { i = Math.floor(Math.random() * SONGS.length); } while (i === lastSong && SONGS.length > 1); lastSong = i; song = SONGS[i]; }
+  const BPM = (l) => song.bpm[Math.max(0, l)];
 
   let level = -1, want = -1, step = 0, nextT = 0, timer = null, vol = 0.5, paused = false, switchAt = -1;
   function tick() {
@@ -113,34 +147,69 @@ export function createMusic(ac, dest = ac.destination) {
         crash(nextT); boom(nextT, 0.9);
       }
       if (level >= 0) play(nextT, step);
-      nextT += 60 / BPM[Math.max(0, level)] / 4; step++;
+      nextT += 60 / BPM(level) / 4; step++;
     }
   }
   function play(t, n) {
-    const s = n % 16, bar = Math.floor(n / 16) % 4, barLen = (60 / BPM[level]) * 4, st = barLen / 16;
-    const r = ROOT[bar], ch = CH[bar];
-    if (s === 0) pad(t, level === 2 ? ch.concat(ch[0] + 12) : ch, barLen, level === 0 ? 700 : level === 1 ? 1300 : 2400, level === 0 ? 0.8 : 1);
-    if (level === 0) {
+    const s = n % 16, bar = Math.floor(n / 16) % 4, barLen = (60 / BPM(level)) * 4, st = barLen / 16;
+    const r = song.root[bar], ch = song.ch[bar], top = level === 2, gr = song.groove;
+    if (s === 0) pad(t, top ? ch.concat(ch[0] + 12) : ch, barLen, level === 0 ? 700 : level === 1 ? 1300 : 2400, level === 0 ? 0.8 : gr === 'epic' ? 1 : 0.7);
+    if (level === 0) { // 출발 대기: 심장 박동 (모든 곡 같은 틀)
       if (s % 2 === 0) bass(t, r, st * 1.6, 260, 0.7);
-      if (s === 0 || s === 3) kick(t, s === 0 ? 0.9 : 0.55); // 심장 박동
+      if (s === 0 || s === 3) kick(t, s === 0 ? 0.9 : 0.55);
       if (s === 0 && bar === 0) boom(t, 0.6);
       return;
     }
-    // 레이스
-    const cut = level === 2 ? 1100 + bar * 120 : 500 + bar * 90;
-    bass(t, s % 4 === 2 ? r + 12 : r, st * 0.9, cut, level === 2 ? 1.05 : 0.95);
-    if (s % 4 === 0) kick(t, 1);
-    if (s === 4 || s === 12) snare(t);
-    if (level === 2 ? true : s % 2 === 0) hat(t, s % 4 === 2 ? 1.4 : 0.8);
-    if (bar === 3 && s >= 12) snare(t, 0.35 + (s - 12) * 0.15); // 마디 끝 몰아치기
-    if (s === 0 && bar === 0) { boom(t, 0.7); if (level === 2) crash(t, 0.6); }
-    if (level === 2 && s % 2 === 0) { const m = THEME[bar][s / 2]; if (m) lead(t, m, st * 2.6); }
+    const cut = top ? 1100 + bar * 120 : 500 + bar * 90;
+    const melody = () => { if (top && s % 2 === 0) { const m = song.theme[bar][s / 2]; if (m) lead(t, m, st * 2.6); } };
+    if (gr === 'epic') {
+      bass(t, s % 4 === 2 ? r + 12 : r, st * 0.9, cut, top ? 1.05 : 0.95);
+      if (s % 4 === 0) kick(t, 1);
+      if (s === 4 || s === 12) snare(t);
+      if (top ? true : s % 2 === 0) hat(t, s % 4 === 2 ? 1.4 : 0.8);
+      if (bar === 3 && s >= 12) snare(t, 0.35 + (s - 12) * 0.15);
+      if (s === 0 && bar === 0) { boom(t, 0.7); if (top) crash(t, 0.6); }
+    } else if (gr === 'pump') {
+      if (s % 2 === 0) bass(t, s % 4 === 2 ? r + 12 : r, st * 1.7, cut + 300, 1);
+      if (s % 4 === 0) kick(t, 1.05);
+      if (s === 4 || s === 12) { snare(t, 0.9); noiseHit(t, { f: 1200, q: 1.2, v: 0.25, dur: 0.12, wet: 0.2 }); }
+      if (s % 4 === 2) noiseHit(t, { f: 7000, type: 'highpass', q: 0.4, v: 0.11, dur: 0.16, wet: 0.05 }); // 열린 하이햇
+      else if (top) hat(t, 0.8);
+      if (top && s % 2 === 1) pluck(t, ch[(s >> 1) % 4] + 12, st * 0.9, 0.7);
+      if (s === 0 && bar === 0) crash(t, top ? 0.7 : 0.4);
+      if (bar === 3 && s >= 8 && s % 2 === 0) snare(t, 0.3 + (s - 8) * 0.1);
+    } else if (gr === 'rock') {
+      if (s % 4 !== 1) bass(t, s % 8 === 6 ? r + 7 : r, st * 0.8, cut + 200, 1.05); // 따-다닥
+      if (s === 0 || s === 8 || s === 10 || (top && (s === 14 || s === 15))) kick(t, 1);
+      if (s === 4 || s === 12) snare(t, 1.1);
+      if (s % 2 === 0) hat(t, s % 4 === 0 ? 1.2 : 0.8);
+      if (s === 0 && (top || bar === 0)) crash(t, top ? 0.55 : 0.4);
+      if (s === 0) pad(t, [ch[0] - 12, ch[0] - 5, ch[0]], st * 6, 1800, 0.9); // 파워 코드
+      if (bar === 3 && s >= 12) snare(t, 0.4 + (s - 12) * 0.15);
+    } else if (gr === 'synth') {
+      pluck(t, ch[[0, 1, 2, 3, 2, 1][s % 6] % 4] + (s % 8 < 4 ? 12 : 24), st * 1.1, top ? 0.9 : 0.6);
+      if (s % 2 === 0) bass(t, r, st * 1.6, cut, 0.9);
+      if (s % 4 === 0) kick(t, 1);
+      if (s === 4 || s === 12) { snare(t, 0.8); noiseHit(t, { f: 1500, q: 0.9, v: 0.3, dur: 0.18, wet: 0.4 }); }
+      if (s % 4 === 2) hat(t, 1.3); else if (top) hat(t, 0.6);
+      if (s === 0 && bar === 0) { boom(t, 0.5); crash(t, 0.4); }
+    } else { // break
+      if (s === 0 || s === 8) bass(t, r, st * 7.5, cut * 0.6, 1.15); // 길게 으르렁
+      if (s === 0 || s === 10 || (top && s === 6)) kick(t, 1);
+      if (s === 4 || s === 12) snare(t, 1.1);
+      if (s === 7 || s === 15) snare(t, 0.3);
+      hat(t, s % 2 ? 0.6 : 1.1);
+      if (top && s % 4 === 3) pluck(t, ch[(s >> 2) % 4] + 24, st * 0.8, 0.6);
+      if (s === 0 && bar === 0) { boom(t, 0.8); crash(t, 0.6); }
+      if (bar === 3 && s >= 12) snare(t, 0.5 + (s - 12) * 0.15);
+    }
+    melody();
   }
 
   function fadeTo(v, sec = 0.6) { out.gain.cancelScheduledValues(ac.currentTime); out.gain.setTargetAtTime(Math.max(0.0001, v), ac.currentTime, sec / 3); }
   function ensure() {
     if (timer) return;
-    step = 0; nextT = ac.currentTime + 0.08;
+    step = 0; nextT = ac.currentTime + 0.08; pickSong();
     timer = setInterval(tick, 25);
   }
   return {
@@ -153,7 +222,7 @@ export function createMusic(ac, dest = ac.destination) {
       if (level < 0 || l < level) { level = l; switchAt = -1; step = Math.ceil(step / 16) * 16; return; }
       const next = Math.ceil((step + 1) / 16) * 16 + (l === 2 ? 16 : 0);
       switchAt = next;
-      if (l === 2) riser(ac.currentTime, (next - step) * (60 / BPM[level] / 4));
+      if (l === 2) riser(ac.currentTime, (next - step) * (60 / BPM(level) / 4));
     },
     // 출발 신호 순간 쾅
     hit() {
@@ -177,5 +246,7 @@ export function createMusic(ac, dest = ac.destination) {
     pause(on) { paused = on; if (timer) fadeTo(on ? vol * 0.25 : vol, 0.3); },
     volume(v) { vol = v; if (v <= 0) { if (timer) { clearInterval(timer); timer = null; } level = -1; fadeTo(0, 0.3); } else if (want >= 0) { const w = want; want = -1; this.set(w); } },
     get level() { return level; },
+    pick(i) { forced = i; }, // 다음 곡 정하기 (시험용)
+    get songs() { return SONGS.length; },
   };
 }

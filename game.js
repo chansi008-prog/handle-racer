@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-const VERSION = '3.2'; // 바꿀 때마다 올리기 (index.html, controller.html, controller.js도 같이)
+const VERSION = '3.3'; // 바꿀 때마다 올리기 (index.html, controller.html, controller.js도 같이)
 // 새 버전이 올라왔는데 폰·태블릿이 예전 파일을 기억하고 있으면 한 번 새로 받아온다
 fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then((j) => {
   if (!j?.v || j.v === VERSION) return;
@@ -7,7 +7,7 @@ fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json(
   if (u.searchParams.get('u') === j.v) return; // 이미 한 번 시도함
   u.searchParams.set('u', j.v); location.replace(u.toString());
 }).catch(() => {});
-import { createMusic } from './music.js';
+import { createMusic } from './music.js?v=3.3'; // 음악을 바꾸면 이 v도 올리기
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
@@ -1519,23 +1519,19 @@ const pedal = { gas: false, brake: false };
 function bindPedal(el, key) {
   const ids = new Set();
   const upd = () => { pedal[key] = ids.size > 0; el.classList.toggle('on', pedal[key]); };
-  el.addEventListener('pointerdown', (e) => { ids.add(e.pointerId); el.setPointerCapture?.(e.pointerId); upd(); unlockAudio(); });
+  let ticked = false; // 아이폰: 페달을 누르거나 뗄 때 '톡' (화면을 만지는 순간에만 진동 허용)
+  el.addEventListener('pointerdown', (e) => { ids.add(e.pointerId); el.setPointerCapture?.(e.pointerId); upd(); unlockAudio(); ticked = tapTick(); });
+  el.addEventListener('pointerup', () => { if (!ticked) tapTick(); ticked = false; });
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(ev, (e) => { ids.delete(e.pointerId); upd(); });
   el.addEventListener('contextmenu', (e) => e.preventDefault());
 }
 bindPedal($('gas'), 'gas'); bindPedal($('brake'), 'brake');
 
 /* ---------------- 진동 ---------------- */
-// 안드로이드: navigator.vibrate. 아이폰은 웹 진동을 막아 두어서, 숨은 스위치를 눌러 짧은 '톡'만 시도한다.
+// 안드로이드: navigator.vibrate. 아이폰은 웹 진동 기능이 없고, 화면을 만지는 순간에만 숨은 스위치로 짧은 '톡'을 낼 수 있다 (iOS 18 이상).
 let lastBuzz = 0, iosSw = null;
 const canVib = typeof navigator.vibrate === 'function';
-function buzz(ms, force = false) {
-  if (!vibOn) return;
-  if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return; // 화면을 한 번도 안 눌렀으면 브라우저가 막음
-  const now = performance.now(), gap = canVib ? ms + 35 : 160;
-  if (!force && now - lastBuzz < gap) return;
-  lastBuzz = now;
-  if (canVib) { try { navigator.vibrate(ms); } catch {} return; }
+function iosTick() {
   try {
     if (!iosSw) {
       const l = document.createElement('label'); l.style.cssText = 'position:fixed;left:-200px;top:0;opacity:0;pointer-events:none';
@@ -1544,6 +1540,20 @@ function buzz(ms, force = false) {
     }
     iosSw.click();
   } catch {}
+}
+function tapTick() { // 터치 이벤트 안에서 부름. 실제로 '톡'을 시도했으면 true
+  if (!vibOn || canVib) return false;
+  if (navigator.userActivation && !navigator.userActivation.isActive) return false;
+  iosTick(); return true;
+}
+function buzz(ms, force = false) {
+  if (!vibOn) return;
+  if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return; // 화면을 한 번도 안 눌렀으면 브라우저가 막음
+  const now = performance.now(), gap = canVib ? ms + 35 : 160;
+  if (!force && now - lastBuzz < gap) return;
+  lastBuzz = now;
+  if (canVib) { try { navigator.vibrate(Math.max(25, ms)); } catch {} return; } // 너무 짧으면 폰이 무시함
+  if (!navigator.userActivation || navigator.userActivation.isActive) iosTick(); // 아이폰은 터치 순간에만 됨
 }
 
 /* ---------------- 소리 ---------------- */
@@ -1576,13 +1586,25 @@ function unlockAudio() {
     const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1800;
     const rainG = ac.createGain(); rainG.gain.value = 0;
     noiseSrc().connect(hp); hp.connect(rainG); rainG.connect(ac.destination);
-    // 타이어 끼익
-    const sq = ac.createOscillator(); sq.type = 'triangle'; sq.frequency.value = 1150;
-    const vib = ac.createOscillator(), vibG = ac.createGain(); vib.frequency.value = 11; vibG.gain.value = 70; vib.connect(vibG); vibG.connect(sq.frequency); vib.start();
-    const sqF = ac.createBiquadFilter(); sqF.type = 'bandpass'; sqF.frequency.value = 1300; sqF.Q.value = 2;
+    // 타이어 끼익: 고무가 아스팔트에 끌리는 소리 = 잡음을 아주 좁은 대역 여러 개(배음)로 걸러 '끼이익' 음을 만들고,
+    // 음높이가 불규칙하게 흔들리고(떨림), 소리 크기가 빠르게 떨리게(드르륵) 한다
+    const sqIn = noiseSrc();
     const sqG = ac.createGain(); sqG.gain.value = 0;
-    sq.connect(sqF); sqF.connect(sqG); sqG.connect(ac.destination); sq.start();
-    Object.assign(eng, { crowdG, bp, rainG, sqG, sq });
+    const sqHP = ac.createBiquadFilter(); sqHP.type = 'highpass'; sqHP.frequency.value = 450;
+    const flut = ac.createGain(); flut.gain.value = 0.75; // 드르륵 떨림
+    const fl = ac.createOscillator(), flG = ac.createGain(); fl.type = 'triangle'; fl.frequency.value = 27; flG.gain.value = 0.25; fl.connect(flG); flG.connect(flut.gain); fl.start();
+    sqG.connect(flut); flut.connect(sqHP); sqHP.connect(ac.destination);
+    // 느린 불규칙 흔들림 (음높이 ±)
+    const wb = ac.createBuffer(1, ac.sampleRate * 4, ac.sampleRate), wd = wb.getChannelData(0);
+    { let a = 0, b = Math.random() * 2 - 1; const seg = Math.floor(ac.sampleRate * 0.11); for (let i = 0; i < wd.length; i++) { if (i % seg === 0) { a = b; b = Math.random() * 2 - 1; } const u = (i % seg) / seg; wd[i] = a + (b - a) * (u * u * (3 - 2 * u)); } }
+    const wob = ac.createBufferSource(); wob.buffer = wb; wob.loop = true; const wobG = ac.createGain(); wobG.gain.value = 45; wob.connect(wobG); wob.start();
+    const sqF = [];
+    for (const [f, q, g] of [[760, 30, 13], [1520, 34, 8], [2280, 36, 4.5], [3040, 40, 2.2], [1100, 3, 0.45]]) {
+      const b = ac.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q;
+      const gg = ac.createGain(); gg.gain.value = g;
+      sqIn.connect(b); b.connect(gg); gg.connect(sqG); wobG.connect(b.detune); sqF.push([b, f]);
+    }
+    Object.assign(eng, { crowdG, bp, rainG, sqG, sqF });
   } catch { ac = null; }
 }
 function crowdSound(near, excite) {
@@ -1595,8 +1617,10 @@ function weatherSound(on) { if (eng?.rainG) eng.rainG.gain.setTargetAtTime(on &&
 function squealSound(level, v) {
   if (!eng?.sqG) return;
   const t = ac.currentTime;
-  eng.sqG.gain.setTargetAtTime(level > 0.08 && v > 8 ? Math.min(0.05, level * 0.06) : 0, t, 0.05);
-  eng.sq.frequency.setTargetAtTime(1000 + level * 400, t, 0.1);
+  const on = level > 0.08 && v > 8;
+  eng.sqG.gain.setTargetAtTime(on ? Math.min(0.16, 0.04 + level * 0.14) : 0, t, on ? 0.04 : 0.09);
+  const k = 0.9 + Math.min(1, level) * 0.16 + Math.min(1, v / 60) * 0.06; // 세게 미끄러질수록·빠를수록 살짝 높게
+  for (const [b, f] of eng.sqF) b.frequency.setTargetAtTime(f * k, t, 0.12);
 }
 function engineSound(rpm, throttle, on) {
   if (!eng) return;

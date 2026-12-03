@@ -1,6 +1,6 @@
 // 폰 핸들: 기울기·페달을 큰 화면으로 보내고, 순위·진동을 받는다
 import { joinRoom } from './net.js';
-const VERSION = '3.2';
+const VERSION = '3.3';
 // 새 버전이 올라왔는데 폰·태블릿이 예전 파일을 기억하고 있으면 한 번 새로 받아온다
 fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then((j) => {
   if (!j?.v || j.v === VERSION) return;
@@ -53,7 +53,9 @@ const pedal = { gas: false, brake: false };
 for (const [id, k] of [['gas', 'gas'], ['brake', 'brake']]) {
   const el = $(id), ids = new Set();
   const upd = () => { pedal[k] = ids.size > 0; el.classList.toggle('on', pedal[k]); };
-  el.addEventListener('pointerdown', (e) => { ids.add(e.pointerId); el.setPointerCapture?.(e.pointerId); upd(); });
+  let ticked = false; // 아이폰: 페달을 누르거나 뗄 때 '톡'
+  el.addEventListener('pointerdown', (e) => { ids.add(e.pointerId); el.setPointerCapture?.(e.pointerId); upd(); ticked = tapTick(); });
+  el.addEventListener('pointerup', () => { if (!ticked) tapTick(); ticked = false; });
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(ev, (e) => { ids.delete(e.pointerId); upd(); });
   el.addEventListener('contextmenu', (e) => e.preventDefault());
 }
@@ -66,12 +68,16 @@ function buzz(ms) {
   if (!vibOn) return;
   if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
   const now = performance.now(); if (now - lastBuzz < (canVib ? 40 : 160)) return; lastBuzz = now;
-  if (canVib) { try { navigator.vibrate(ms); } catch {} return; }
+  if (canVib) { try { navigator.vibrate(Math.max(25, ms)); } catch {} return; }
+  if (!navigator.userActivation || navigator.userActivation.isActive) iosTick(); // 아이폰은 터치 순간에만 됨
+}
+function iosTick() {
   try {
     if (!iosSw) { const l = document.createElement('label'); l.style.cssText = 'position:fixed;left:-200px;opacity:0'; const i = document.createElement('input'); i.type = 'checkbox'; i.setAttribute('switch', ''); l.appendChild(i); document.body.appendChild(l); iosSw = l; }
     iosSw.click();
   } catch {}
 }
+function tapTick() { if (!vibOn || canVib) return false; if (navigator.userActivation && !navigator.userActivation.isActive) return false; iosTick(); return true; }
 
 /* ---- 내 차 / 시점 ---- */
 const CARS = [['🏎️', '스포츠카'], ['🏁', '포뮬러'], ['🚙', 'SUV'], ['🚗', '클래식'], ['🚐', '꼬마차']];
