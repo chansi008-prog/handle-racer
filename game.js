@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-const VERSION = '3.0'; // 바꿀 때마다 올리기 (index.html, controller.html, controller.js도 같이)
+const VERSION = '3.1'; // 바꿀 때마다 올리기 (index.html, controller.html, controller.js도 같이)
 // 새 버전이 올라왔는데 폰·태블릿이 예전 파일을 기억하고 있으면 한 번 새로 받아온다
 fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then((j) => {
   if (!j?.v || j.v === VERSION) return;
@@ -60,7 +60,15 @@ const TRACKS = [
     ctrl: filletPath([[0, 0, 0], [0, -300, 28], [300, -300, 18], [300, -380, 18], [520, -380, 40], [520, -140, 14], [430, -140, 14],
       [430, -40, 25], [540, 60, 35], [540, 150, 28], [0, 150, 28]]),
   },
+  { // 바다 그랑프리: 왼쪽이 바다인 해안 직선 → 언덕 쪽 굽이길 → 다시 바닷가로
+    id: 4, name: '바다', tk: 0.92, coast: true,
+    ctrl: [[0, 0], [0, -260], [25, -350], [100, -380], [170, -340], [190, -260], [250, -220], [340, -250], [400, -330], [480, -320],
+      [500, -230], [440, -150], [360, -110], [330, -30], [380, 50], [460, 90], [470, 180], [400, 240], [300, 230], [230, 170],
+      [150, 190], [80, 260], [20, 240], [0, 150]],
+  },
 ];
+// 바닷가 선 (이 x보다 서쪽은 바다)
+const coastX = (z) => -31 + 6 * Math.sin(z / 90) + 3 * Math.sin(z / 31);
 const trackIdx = TRACKS[store.get('hr-track', 0)] ? store.get('hr-track', 0) : 0;
 const TRK = TRACKS[trackIdx];
 const CTRL = TRK.ctrl;
@@ -202,6 +210,7 @@ if (!TRK.city) {
     tries++;
     const x = CX + (Math.random() - 0.5) * 1150, z = CZ + (Math.random() - 0.5) * 1150;
     if (distToTrack(x, z) < 20) continue;
+    if (TRK.coast && (x < coastX(z) + 45 || Math.random() < 0.35)) continue;
     const sc = 0.7 + Math.random() * 0.9;
     s.set(sc, sc, sc); p.set(x, 2 * sc + 3.5 * sc, z); m.compose(p, q, s); leaf.setMatrixAt(k, m);
     col.setHSL(0.27 + Math.random() * 0.08, 0.5, 0.22 + Math.random() * 0.12); leaf.setColorAt(k, col);
@@ -221,6 +230,7 @@ if (!TRK.city) {
   }
   else for (let i = 0; i < 22; i++) {
     const a = (i / 22) * Math.PI * 2 + Math.random() * 0.2, r = 1250 + Math.random() * 250;
+    if (TRK.coast && CX + Math.cos(a) * r < coastX(CZ + Math.sin(a) * r) + 200) continue;
     const h = 140 + Math.random() * 200, w = 220 + Math.random() * 200;
     const mt = new THREE.Mesh(new THREE.ConeGeometry(w, h, 5 + (i % 3)), mat);
     mt.position.set(CX + Math.cos(a) * r, h / 2 - 5, CZ + Math.sin(a) * r); mt.rotation.y = Math.random() * 3;
@@ -341,6 +351,107 @@ if (TRK.city) {
   }
 }
 
+// 바다 트랙: 바다(물결 움직임), 모래사장, 파도 거품, 야자수, 등대, 요트, 하얀 별장, 부두
+if (TRK.coast) {
+  const Z0 = -3000, Z1 = 3000, ST = 10, line = [];
+  for (let z = Z0; z <= Z1; z += ST) line.push([coastX(z), z]);
+  const flat = (pts, y, mat) => { // [x, z] 다각형 → 바닥에 눕힌 면
+    const sh = new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z)));
+    const g = new THREE.ShapeGeometry(sh); g.rotateX(-Math.PI / 2);
+    const m = new THREE.Mesh(g, mat); m.position.y = y; scene.add(m); return m;
+  };
+  // 바다
+  const seaTex = canvasTex(256, 256, (c, w, h) => {
+    c.fillStyle = '#2b86c4'; c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 260; i++) {
+      const x = Math.random() * w, y = Math.random() * h, l = 6 + Math.random() * 18;
+      c.strokeStyle = `rgba(255,255,255,${0.08 + Math.random() * 0.22})`; c.lineWidth = 1.5;
+      c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + l / 2, y - 2, x + l, y); c.stroke();
+    }
+    for (let i = 0; i < 1500; i++) { c.fillStyle = `rgba(10,40,90,${Math.random() * 0.12})`; c.fillRect(Math.random() * w, Math.random() * h, 3, 3); }
+  }, true);
+  seaTex.repeat.set(0.04, 0.04);
+  const seaMat = new THREE.MeshStandardMaterial({ map: seaTex, roughness: 0.22, metalness: 0.15 });
+  flat([...line, [-3500, Z1], [-3500, Z0]], 0.05, seaMat);
+  scene.userData.sea = seaTex;
+  // 얕은 물 (바닷가 쪽 밝은 띠)
+  flat([...line, ...line.slice().reverse().map(([x, z]) => [x - 14, z])], 0.06, new THREE.MeshLambertMaterial({ color: '#4fc0c8', transparent: true, opacity: 0.55 }));
+  // 모래사장 + 파도 거품
+  const sand = canvasTex(128, 128, (c, w, h) => noise(c, w, h, '#e9d6a5', 0.18, 2500), true); sand.repeat.set(0.08, 0.08);
+  flat([...line, ...line.slice().reverse().map(([x, z]) => [x + 9, z])], 0.045, new THREE.MeshLambertMaterial({ map: sand }));
+  flat([...line.map(([x, z]) => [x - 1.2, z]), ...line.slice().reverse().map(([x, z]) => [x + 1.5, z])], 0.07, new THREE.MeshBasicMaterial({ color: '#f4fbff', transparent: true, opacity: 0.8 }));
+  // 야자수: 휘어진 줄기 + 잎 7장 (한 덩어리로)
+  {
+    const trunkG = new THREE.CylinderGeometry(0.22, 0.34, 8, 6, 4); const tp = trunkG.attributes.position;
+    for (let i = 0; i < tp.count; i++) { const y = tp.getY(i) + 4; tp.setXYZ(i, tp.getX(i) + 0.05 * y * y * 0.12, y, tp.getZ(i)); }
+    trunkG.computeVertexNormals();
+    const leaves = [];
+    for (let k = 0; k < 7; k++) {
+      const l = new THREE.BoxGeometry(0.7, 0.06, 4.2); l.translate(0, 0, 2.1); l.rotateX(0.45); l.rotateY((k / 7) * Math.PI * 2); leaves.push(l);
+    }
+    const crownG = mergeGeometries(leaves); crownG.translate(0.05 * 64 * 0.12, 8, 0);
+    const CN = 140, trunk = new THREE.InstancedMesh(trunkG, new THREE.MeshLambertMaterial({ color: '#8a6a45' }), CN);
+    const crown = new THREE.InstancedMesh(crownG, new THREE.MeshLambertMaterial({ color: '#3f8f3a' }), CN);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
+    let k = 0, tries = 0;
+    while (k < CN && tries < 3000) {
+      tries++;
+      const z = -520 + Math.random() * 900, beach = Math.random() < 0.6;
+      const x = beach ? coastX(z) - 2 - Math.random() * 0 + 4 + Math.random() * 4 : coastX(z) + 25 + Math.random() * 520;
+      if (distToTrack(x, z, 4) < (beach ? 13 : 16)) continue;
+      const s0 = 0.8 + Math.random() * 0.5; sc.set(s0, s0, s0);
+      e.set((Math.random() - 0.5) * 0.15, Math.random() * Math.PI * 2, (Math.random() - 0.5) * 0.15); q.setFromEuler(e);
+      v.set(x, 0, z); m.compose(v, q, sc); trunk.setMatrixAt(k, m); crown.setMatrixAt(k, m); k++;
+    }
+    trunk.count = crown.count = k; scene.add(trunk, crown);
+  }
+  // 등대 (바위 곶 위, 밤에 불빛)
+  {
+    const g = new THREE.Group(), z = -470, x = coastX(z) - 40; g.position.set(x, 0, z);
+    const rock = new THREE.Mesh(new THREE.ConeGeometry(26, 10, 7), new THREE.MeshLambertMaterial({ color: '#7d7f7a', flatShading: true })); rock.position.y = 3; g.add(rock);
+    const stripes = canvasTex(32, 128, (c, w, h) => { for (let i = 0; i < 6; i++) { c.fillStyle = i % 2 ? '#e8402a' : '#fafafa'; c.fillRect(0, (i * h) / 6, w, h / 6); } });
+    const tower = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 3.2, 22, 16), new THREE.MeshLambertMaterial({ map: stripes })); tower.position.y = 19; g.add(tower);
+    const lampM = new THREE.MeshBasicMaterial({ color: '#fff2b0' });
+    const room = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.0, 2.6, 12), lampM); room.position.y = 31.3; g.add(room);
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(2.8, 2.6, 12), new THREE.MeshLambertMaterial({ color: '#2b3646' })); cap.position.y = 33.9; g.add(cap);
+    scene.add(g);
+  }
+  // 요트들
+  {
+    const hullM = new THREE.MeshLambertMaterial({ color: '#f7f7f7' }), sailCols = ['#ffffff', '#ffcc00', '#e8402a', '#1f8fff', '#ffffff'];
+    for (let i = 0; i < 12; i++) {
+      const g = new THREE.Group(), z = -700 + Math.random() * 1400, x = coastX(z) - 60 - Math.random() * 600;
+      const hull = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 0.7, 7, 10, 1, false, 0, Math.PI), hullM); hull.rotation.set(Math.PI / 2, 0, Math.PI / 2 + Math.PI / 2); hull.position.y = 0.6; g.add(hull);
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 9, 5), new THREE.MeshLambertMaterial({ color: '#555' })); mast.position.y = 5; g.add(mast);
+      const sh = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(0, 8), new THREE.Vector2(3.6, 0)]);
+      const sail = new THREE.Mesh(new THREE.ShapeGeometry(sh), new THREE.MeshLambertMaterial({ color: sailCols[i % sailCols.length], side: THREE.DoubleSide }));
+      sail.position.set(0, 1.2, 0.1); sail.rotation.y = Math.PI / 2; g.add(sail);
+      g.position.set(x, 0, z); g.rotation.y = Math.random() * Math.PI * 2; scene.add(g);
+    }
+  }
+  // 부두 (출발선 뒤쪽 바다로)
+  {
+    const z = 120, x0 = coastX(z) + 6, wood = new THREE.MeshLambertMaterial({ color: '#9b7650' });
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(70, 0.4, 4), wood); deck.position.set(x0 - 35, 1.2, z); scene.add(deck);
+    for (let i = 0; i < 12; i++) for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 2.4, 6), wood); p.position.set(x0 - 3 - i * 6, 0.4, z + s * 1.8); scene.add(p); }
+  }
+  // 언덕 쪽 하얀 별장 (주황 지붕)
+  {
+    const wallM = new THREE.MeshLambertMaterial({ color: '#f4f1ea' }), roofM = new THREE.MeshLambertMaterial({ color: '#c8643c' }), winM = new THREE.MeshLambertMaterial({ color: '#4d6f8f' });
+    let n = 0;
+    for (let t = 0; t < 400 && n < 30; t++) {
+      const k = Math.floor(Math.random() * N), sd = Math.random() < 0.5 ? -1 : 1, o = sd * (HALF + 24 + Math.random() * 60);
+      const x = P[k].x + R[k].x * o, z = P[k].z + R[k].z * o;
+      if (x < coastX(z) + 30 || distToTrack(x, z, 4) < 20) continue;
+      const w = 9 + Math.random() * 8, d = 8 + Math.random() * 6, h = 4 + Math.random() * 5, g = new THREE.Group();
+      const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallM); b.position.y = h / 2; g.add(b);
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.hypot(w, d) / 2 * 1.05, 3, 4), roofM); roof.rotation.y = Math.PI / 4; roof.scale.set(w / Math.hypot(w, d) * 1.41, 1, d / Math.hypot(w, d) * 1.41); roof.position.y = h + 1.5; g.add(roof);
+      for (const s of [-1, 1]) { const wi = new THREE.Mesh(new THREE.BoxGeometry(w * 0.7, h * 0.35, 0.1), winM); wi.position.set(0, h * 0.55, s * (d / 2 + 0.03)); g.add(wi); }
+      g.position.set(x, 0, z); g.rotation.y = headingOf(T[k]); scene.add(g); n++;
+    }
+  }
+}
+
 // 출발선 게이트
 {
   const g = new THREE.Group();
@@ -363,7 +474,7 @@ if (TRK.city) {
 }
 
 // 길가 건물/관중석 몇 개 (지나가는 느낌)
-if (!TRK.city) {
+if (!TRK.city && !TRK.coast) {
   const cols = ['#e8e2d0', '#d0dbe8', '#f0c9a0', '#c8e0c0', '#e8c8d8'];
   for (let i = 0; i < 26; i++) {
     const k = Math.floor(Math.random() * N); const s = Math.random() < 0.5 ? -1 : 1;
@@ -1325,6 +1436,9 @@ function physics(c, dt, gasOn, brakeOn, s) {
     const dh = Math.atan2(Math.sin(headingOf(T[i]) - c.h), Math.cos(headingOf(T[i]) - c.h)); c.h += dh * Math.min(1, dt * 6);
     c.wallT = 0.25;
   }
+  if (TRK.coast && c.x < coastX(c.z) + 1.5) { // 바다로는 못 들어감 (모래사장 끝에서 막힘)
+    c.x = coastX(c.z) + 1.5; c.v *= Math.max(0, 1 - dt * 2.5); c.sv = 0; nearest(c);
+  }
   if (Math.abs(c.lat) > 30) { // 보이지 않는 벽
     const o = Math.sign(c.lat) * 30, i = c.idx;
     c.x = P[i].x + R[i].x * o; c.z = P[i].z + R[i].z * o; c.v *= 0.5; c.lat = o;
@@ -1635,8 +1749,8 @@ function raceDone() {
 
 /* ---------------- 시즌 (5경기) ---------------- */
 const SEASON_N = 5, POINTS = [25, 18, 15, 12, 10, 8, 6, 4];
-const ROUND_NAME = ['봄 그랑프리', '여름 그랑프리', '도심 그랑프리', '단풍 그랑프리', '마지막 그랑프리'];
-const ROUND_TRACK = [0, 0, 1, 0, 0]; // 라운드마다 달리는 트랙 (TRACKS 번호)
+const ROUND_NAME = ['봄 그랑프리', '바다 그랑프리', '도심 그랑프리', '단풍 그랑프리', '마지막 그랑프리'];
+const ROUND_TRACK = [0, 2, 1, 0, 0]; // 라운드마다 달리는 트랙 (TRACKS 번호)
 let season = store.get('hr-season', null); // { on, round(끝낸 경기 수), shapes[], pts{키:점수}, wins{}, diff }
 if (season) season.on = false;
 const ME_KEY = '__me';
@@ -2397,6 +2511,7 @@ if (store.get('hr-resume', null) === 'season') { store.set('hr-resume', null); s
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (scene.userData.sea) { scene.userData.sea.offset.x = (now * 0.0000022) % 1; scene.userData.sea.offset.y = (now * 0.0000013) % 1; }
   const { gas: gasOn, brake: brakeOn } = step(dt);
   if (podium.on) {
     podium.frame(dt);
