@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-const VERSION = '3.4'; // 바꿀 때마다 올리기 (index.html, controller.html, controller.js도 같이)
+const VERSION = '3.5'; // 바꿀 때마다 올리기 (index.html, controller.html, controller.js도 같이)
 // 새 버전이 올라왔는데 폰·태블릿이 예전 파일을 기억하고 있으면 한 번 새로 받아온다
 fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then((j) => {
   if (!j?.v || j.v === VERSION) return;
@@ -1281,10 +1281,36 @@ function buildCar(g, color, ghost, shape) {
   }
 }
 // 바깥 그룹(위치·방향) 안에 body(쏠림·미끄러짐 각도)를 둔다
+// 차 밑 그림자: 가장자리가 흐린 어두운 판 하나 (진짜 그림자보다 훨씬 가벼움)
+const shadowMat = new THREE.MeshBasicMaterial({
+  color: '#000000', transparent: true, depthWrite: false, opacity: 0.55, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+  map: canvasTex(128, 128, (c, w, h) => {
+    const im = c.createImageData(w, h); // 모서리가 둥근 네모: 가운데는 진하고 가장자리로 갈수록 흐려짐
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const u = Math.abs((x + 0.5) / w * 2 - 1), v = Math.abs((y + 0.5) / h * 2 - 1), d = Math.pow(u ** 4 + v ** 4, 0.25);
+      const a = Math.min(1, Math.max(0, (1 - d) / 0.4)); im.data[(y * w + x) * 4 + 3] = Math.round(255 * a * a * (3 - 2 * a));
+    }
+    c.putImageData(im, 0, 0);
+  }),
+});
+const shadowGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+const shadowSize = {};
+function fitShadow(g, shape) {
+  const sh = g.userData.shadow; if (!sh) return;
+  if (!shadowSize[shape]) { // 차 모양마다 한 번: 돌리지 않은 상태로 크기를 잰다
+    const p = g.position.clone(), r = g.rotation.clone(), b = g.userData.body, br = b.rotation.clone();
+    g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); b.rotation.set(0, 0, 0); sh.visible = false; g.updateMatrixWorld(true);
+    const size = new THREE.Box3().setFromObject(b).getSize(new THREE.Vector3());
+    g.position.copy(p); g.rotation.copy(r); b.rotation.copy(br); sh.visible = true; g.updateMatrixWorld(true);
+    shadowSize[shape] = [size.x * 1.5, size.z * 1.2];
+  }
+  sh.scale.set(shadowSize[shape][0], 1, shadowSize[shape][1]);
+}
 function makeCarMesh(color, ghost = false, shape = 0, parent = scene) {
   const g = new THREE.Group(), body = new THREE.Group();
   g.add(body); g.userData.body = body;
   buildCar(body, color, ghost, shape);
+  if (!ghost) { const sh = new THREE.Mesh(shadowGeo, shadowMat); sh.position.y = 0.075; sh.renderOrder = 1; g.add(sh); g.userData.shadow = sh; fitShadow(g, shape); }
   g.userData.look = color + shape;
   g.visible = false;
   parent.add(g);
@@ -1295,6 +1321,7 @@ function restyleCar(g, color, shape) {
   const body = g.userData.body;
   for (const m of [...body.children]) { body.remove(m); if (m.geometry && !m.geometry.parameters) m.geometry.dispose(); if (m.material && !SHARED.has(m.material)) m.material.dispose(); }
   buildCar(body, color, false, shape);
+  fitShadow(g, shape);
   g.userData.look = color + shape;
 }
 
@@ -1379,6 +1406,7 @@ function applyWeather(i, party = false) {
   headL.intensity = w.night ? 380 : 0;
   if (scene.userData.winMat) scene.userData.winMat.emissiveIntensity = w.night ? 1 : w.sunPos ? 0.35 : 0;
   wGrip = w.grip || 1;
+  shadowMat.opacity = w.night ? 0.5 : 0.45 + 0.37 * Math.min(1, w.sun / 1.6); // 흐리거나 밤이면 옅게
   $('hWx').textContent = w.name;
 }
 function pickWeather(party = false) {
