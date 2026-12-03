@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-const VERSION = '2.4'; // 바꿀 때마다 올리기 (index.html, controller.html, controller.js도 같이)
+const VERSION = '2.5'; // 바꿀 때마다 올리기 (index.html, controller.html, controller.js도 같이)
 // 새 버전이 올라왔는데 폰·태블릿이 예전 파일을 기억하고 있으면 한 번 새로 받아온다
 fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then((j) => {
   if (!j?.v || j.v === VERSION) return;
@@ -1172,6 +1172,7 @@ const VT = new Float32Array(N);
 const AI_SET = [
   { name: '번개', color: '#22357a' }, { name: '바람', color: '#f2c230' }, { name: '불꽃', color: '#ff8700' },
   { name: '초록별', color: '#04573a' }, { name: '하늘매', color: '#00d2be' },
+  { name: '눈송이', color: '#f4f4f4' }, { name: '그림자', color: '#2b2f36' },
 ];
 const DIFF = [[0.68, 0.76], [0.78, 0.87], [0.88, 0.96]];
 const DIFF_NAME = ['쉬움', '보통', '어려움'];
