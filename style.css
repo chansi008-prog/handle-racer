@@ -248,6 +248,7 @@ button { font: inherit; cursor: pointer; }
 .hm span { font-size: 12px; font-weight: 700; opacity: .85; }
 .hm:nth-child(2) { border-left: 4px solid #ffcc00; }
 
+.hsegs { display: flex; flex-wrap: wrap; gap: 4px 18px; }
 .hseg { display: flex; align-items: center; gap: 4px; margin-top: 2px; animation: hIn .45s .2s ease-out both; }
 .hseg span { font-size: 11px; font-weight: 900; letter-spacing: 1px; color: #9aa6b8; margin-right: 6px; }
 .hseg button { border: 0; background: rgba(255,255,255,.1); color: #c9d1de; font-weight: 800; font-size: 13px; padding: 6px 14px; transform: skewX(-12deg); }

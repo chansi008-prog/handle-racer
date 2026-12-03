@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-const VERSION = '2.9'; // 바꿀 때마다 올리기 (index.html, controller.html, controller.js도 같이)
+const VERSION = '3.0'; // 바꿀 때마다 올리기 (index.html, controller.html, controller.js도 같이)
 // 새 버전이 올라왔는데 폰·태블릿이 예전 파일을 기억하고 있으면 한 번 새로 받아온다
 fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then((j) => {
   if (!j?.v || j.v === VERSION) return;
@@ -22,12 +22,50 @@ const HALF = ROAD_W / 2;
 const CURB = 1.4;
 
 /* ---------------- 트랙 ---------------- */
-// 한 바퀴 약 2.6km (1분 안팎): 긴 출발 직선 → 1번 코너 → 헤어핀 → S자 → 빠른 오른쪽 → 뒤쪽 굽이길
-const CTRL = [[0, 0], [0, -260], [30, -380], [130, -420], [240, -400], [300, -330], [280, -250], [210, -210],
-  [190, -140], [250, -90], [360, -110], [450, -180], [520, -150], [540, -40], [480, 40], [400, 60], [380, 140],
-  [430, 220], [400, 300], [300, 330], [180, 300], [130, 230], [60, 220], [10, 150]];
-const TRACK_ID = 2; // 트랙을 바꾸면 올린다 (기록·유령을 따로 모음)
-const TK = 0.92; // 트랙 크기 배율
+// 도심 코스용: 꺾은선의 모서리를 반지름 r로 둥글게 깎은 점들 ([x, z, r], r=0이면 그냥 지나는 점)
+function filletPath(V) {
+  const n = V.length, arcs = [];
+  for (let i = 0; i < n; i++) {
+    const [ax, az] = V[(i - 1 + n) % n], [bx, bz, r] = V[i], [qx, qz] = V[(i + 1) % n];
+    if (!r) { arcs.push([[bx, bz]]); continue; }
+    let ux = ax - bx, uz = az - bz; const lu = Math.hypot(ux, uz); ux /= lu; uz /= lu;
+    let wx = qx - bx, wz = qz - bz; const lw = Math.hypot(wx, wz); wx /= lw; wz /= lw;
+    const th = Math.acos(Math.max(-1, Math.min(1, ux * wx + uz * wz)));
+    const d = r / Math.tan(th / 2), cd = r / Math.sin(th / 2);
+    let mx = ux + wx, mz = uz + wz; const lm = Math.hypot(mx, mz); mx /= lm; mz /= lm;
+    const ox = bx + mx * cd, oz = bz + mz * cd;
+    const a1 = Math.atan2(bz + uz * d - oz, bx + ux * d - ox), a2 = Math.atan2(bz + wz * d - oz, bx + wx * d - ox);
+    let da = a2 - a1; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2;
+    const k = Math.max(3, Math.ceil((Math.abs(da) * r) / 4)), arc = [];
+    for (let j = 0; j <= k; j++) { const t = a1 + (da * j) / k; arc.push([ox + Math.cos(t) * r, oz + Math.sin(t) * r]); }
+    arcs.push(arc);
+  }
+  const out = [];
+  arcs.forEach((arc, i) => {
+    out.push(...arc);
+    const e = arc[arc.length - 1], f = arcs[(i + 1) % n][0], L = Math.hypot(f[0] - e[0], f[1] - e[1]), m = Math.floor(L / 25);
+    for (let j = 1; j < m; j++) out.push([e[0] + ((f[0] - e[0]) * j) / m, e[1] + ((f[1] - e[1]) * j) / m]);
+  });
+  return out;
+}
+const TRACKS = [
+  { // 한 바퀴 약 2.6km (1분 안팎): 긴 출발 직선 → 1번 코너 → 헤어핀 → S자 → 빠른 오른쪽 → 뒤쪽 굽이길
+    id: 2, name: '서킷', tk: 0.92, cx: 248, cz: -41,
+    ctrl: [[0, 0], [0, -260], [30, -380], [130, -420], [240, -400], [300, -330], [280, -250], [210, -210],
+      [190, -140], [250, -90], [360, -110], [450, -180], [520, -150], [540, -40], [480, 40], [400, 60], [380, 140],
+      [430, 220], [400, 300], [300, 330], [180, 300], [130, 230], [60, 220], [10, 150]],
+  },
+  { // 도심 그랑프리: 빌딩 사이 직각 코너, 방호벽, 긴 출발 직선
+    id: 3, name: '도심', tk: 1, city: true,
+    ctrl: filletPath([[0, 0, 0], [0, -300, 28], [300, -300, 18], [300, -380, 18], [520, -380, 40], [520, -140, 14], [430, -140, 14],
+      [430, -40, 25], [540, 60, 35], [540, 150, 28], [0, 150, 28]]),
+  },
+];
+const trackIdx = TRACKS[store.get('hr-track', 0)] ? store.get('hr-track', 0) : 0;
+const TRK = TRACKS[trackIdx];
+const CTRL = TRK.ctrl;
+const TRACK_ID = TRK.id; // 트랙마다 기록·유령을 따로 모음
+const TK = TRK.tk; // 트랙 크기 배율
 const curve = new THREE.CatmullRomCurve3(CTRL.map(([x, z]) => new THREE.Vector3(x * TK, 0, z * TK)), true, 'centripetal');
 const N = 2400;
 const TRACK_LEN = curve.getLength();
@@ -86,9 +124,10 @@ function noise(g, w, h, base, amp, n) {
 }
 
 // 잔디
-const CX = 248, CZ = -41;
+let CX = TRK.cx, CZ = TRK.cz;
+if (CX == null) { let a = Infinity, b = -Infinity, c = Infinity, d = -Infinity; for (const p of P) { a = Math.min(a, p.x); b = Math.max(b, p.x); c = Math.min(c, p.z); d = Math.max(d, p.z); } CX = (a + b) / 2; CZ = (c + d) / 2; }
 {
-  const tex = canvasTex(256, 256, (g, w, h) => noise(g, w, h, '#5f9e3a', 0.22, 5000), true);
+  const tex = canvasTex(256, 256, (g, w, h) => noise(g, w, h, TRK.city ? '#868a90' : '#5f9e3a', 0.22, 5000), true);
   tex.repeat.set(500, 500);
   const m = new THREE.Mesh(new THREE.PlaneGeometry(5000, 5000), new THREE.MeshLambertMaterial({ map: tex }));
   m.rotation.x = -Math.PI / 2; m.position.set(CX, 0, CZ); scene.add(m);
@@ -125,7 +164,7 @@ function ribbon(a, b, y, vLen, mat) {
   ribbon(-HALF - CURB, -HALF, 0.04, 3, cm);
   ribbon(HALF, HALF + CURB, 0.04, 3, cm);
   // 갓길 흙
-  const dirt = new THREE.MeshLambertMaterial({ color: '#8f8a6a' });
+  const dirt = new THREE.MeshLambertMaterial({ color: TRK.city ? '#b9bcc2' : '#8f8a6a' });
   ribbon(-HALF - CURB - 3, -HALF - CURB, 0.02, 10, dirt);
   ribbon(HALF + CURB, HALF + CURB + 3, 0.02, 10, dirt);
 }
@@ -137,7 +176,7 @@ function distToTrack(x, z, step = 6) {
 }
 
 // 길가 기둥 (속도감)
-{
+if (!TRK.city) {
   const every = Math.round(25 / SEG);
   const count = Math.floor(N / every) * 2;
   const post = new THREE.InstancedMesh(new THREE.BoxGeometry(0.18, 1.1, 0.18), new THREE.MeshLambertMaterial({ color: '#f4f4f4' }), count);
@@ -153,7 +192,7 @@ function distToTrack(x, z, step = 6) {
 }
 
 // 나무
-{
+if (!TRK.city) {
   const COUNT = 1000;
   const leaf = new THREE.InstancedMesh(new THREE.ConeGeometry(2.4, 7, 7), new THREE.MeshLambertMaterial({ color: '#ffffff' }), COUNT);
   const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.3, 0.4, 2, 6), new THREE.MeshLambertMaterial({ color: '#6b4a2b' }), COUNT);
@@ -174,7 +213,13 @@ function distToTrack(x, z, step = 6) {
 // 먼 산과 구름
 {
   const mat = new THREE.MeshLambertMaterial({ color: '#6c8aa3', flatShading: true }); scene.userData.mtMat = mat;
-  for (let i = 0; i < 22; i++) {
+  if (TRK.city) for (let i = 0; i < 70; i++) { // 먼 빌딩 숲
+    const a = (i / 70) * Math.PI * 2 + Math.random() * 0.05, r = 750 + Math.random() * 450;
+    const h = 70 + Math.random() * 220, w = 30 + Math.random() * 60;
+    const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, w * (0.6 + Math.random() * 0.8)), mat);
+    b.position.set(CX + Math.cos(a) * r, h / 2, CZ + Math.sin(a) * r); b.rotation.y = Math.random() * 3; scene.add(b);
+  }
+  else for (let i = 0; i < 22; i++) {
     const a = (i / 22) * Math.PI * 2 + Math.random() * 0.2, r = 1250 + Math.random() * 250;
     const h = 140 + Math.random() * 200, w = 220 + Math.random() * 200;
     const mt = new THREE.Mesh(new THREE.ConeGeometry(w, h, 5 + (i % 3)), mat);
@@ -190,6 +235,109 @@ function distToTrack(x, z, step = 6) {
       b.position.set(j * 40 - 60, Math.random() * 12, Math.random() * 20); b.scale.y = 0.5; g.add(b);
     }
     g.position.set(CX + Math.cos(a) * r, 260 + Math.random() * 160, CZ + Math.sin(a) * r); scene.add(g); scene.userData.clouds.push(g);
+  }
+}
+
+// 도심: 방호벽 + 철망 + 광고판 + 가로등 + 빌딩
+const WALL = HALF + CURB + 3.6; // 도심 방호벽 위치 (차는 이 안쪽에서 막힌다)
+if (TRK.city) {
+  const wall = (off, y0, y1, vLen, mat, flip = false) => {
+    const pos = [], uv = [], idx = [];
+    for (let i = 0; i <= N; i++) {
+      const k = i % N, p = P[k], r = R[k], x = p.x + r.x * off, z = p.z + r.z * off, v = ((flip ? -i : i) * SEG) / vLen;
+      pos.push(x, y0, z, x, y1, z); uv.push(v, 0, v, 1);
+    }
+    for (let i = 0; i < N; i++) { const o = i * 2; idx.push(o, o + 2, o + 1, o + 1, o + 2, o + 3); }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, mat); scene.add(m); return m;
+  };
+  const ads = canvasTex(2048, 96, (c, w, h) => {
+    const AD = [['HANDLE RACING', '#e8402a', '#fff'], ['제철한입', '#ffffff', '#1d7a3a'], ['깨방 BREAK ROOM', '#ffd21a', '#111'], ['런닥 RUN', '#111', '#7fe0ff'],
+      ['오늘의 밥', '#1d2433', '#fff'], ['윷판', '#04573a', '#fff']];
+    const bw = w / AD.length;
+    AD.forEach(([t, bg, fg], i) => { c.fillStyle = bg; c.fillRect(i * bw, 0, bw, h); c.fillStyle = fg; c.font = 'italic 900 58px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, i * bw + bw / 2, h / 2 + 3); });
+  }, true);
+  const adM = new THREE.MeshLambertMaterial({ map: ads, side: THREE.DoubleSide });
+  const conc = canvasTex(64, 64, (c, w, h) => { noise(c, w, h, '#d9dcdf', 0.12, 300); c.fillStyle = '#e23b2e'; c.fillRect(0, 0, w / 2, 8); c.fillStyle = '#f4f4f4'; c.fillRect(w / 2, 0, w / 2, 8); }, true);
+  const concM = new THREE.MeshLambertMaterial({ map: conc, side: THREE.DoubleSide });
+  const fence = canvasTex(64, 64, (c, w, h) => {
+    c.strokeStyle = 'rgba(70,76,84,0.95)'; c.lineWidth = 3;
+    c.beginPath(); c.moveTo(0, 0); c.lineTo(w, h); c.moveTo(w, 0); c.lineTo(0, h); c.stroke(); c.fillStyle = '#4a5058'; c.fillRect(0, 0, 4, h);
+  }, true);
+  fence.repeat.set(1, 3);
+  const fenceM = new THREE.MeshLambertMaterial({ map: fence, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide, depthWrite: false });
+  for (const sd of [-1, 1]) {
+    const o = sd * WALL;
+    wall(o, 0, 1.0, 2, concM); wall(o * 1.001, 1.0, 1.8, 46, adM, sd > 0); wall(o * 1.002, 1.8, 4.6, 1.2, fenceM);
+    // 벽 윗면 (두께가 있어 보이게)
+    ribbon(o - 0.25, o + 0.25, 1.0, 50, new THREE.MeshLambertMaterial({ color: '#c9ccd1' }));
+    // 바깥 인도
+    ribbon(sd > 0 ? o + 0.25 : o - 9, sd > 0 ? o + 9 : o - 0.25, 0.08, 10, new THREE.MeshLambertMaterial({ color: '#a7aab0' }));
+  }
+  // 가로등
+  {
+    const every = Math.round(45 / SEG), cnt = Math.ceil(N / every) + 2;
+    const pole = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.12, 0.16, 9, 6).translate(0, 4.5, 0), new THREE.MeshLambertMaterial({ color: '#3b4049' }), cnt);
+    const arm = new THREE.InstancedMesh(new THREE.BoxGeometry(2.6, 0.14, 0.14).translate(-1.3, 9, 0), new THREE.MeshLambertMaterial({ color: '#3b4049' }), cnt);
+    const head = new THREE.InstancedMesh(new THREE.BoxGeometry(0.9, 0.2, 0.4).translate(-2.4, 8.85, 0), new THREE.MeshBasicMaterial({ color: '#fff3c4' }), cnt);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+    let k = 0;
+    for (let i = 0; i < N && k < cnt; i += every) {
+      const sd = (k % 2) ? 1 : -1, o = sd * (WALL + 1.2);
+      v.set(P[i].x + R[i].x * o, 0, P[i].z + R[i].z * o);
+      q.setFromAxisAngle(up, Math.atan2(-R[i].z * sd, R[i].x * sd)); m.compose(v, q, sc);
+      pole.setMatrixAt(k, m); arm.setMatrixAt(k, m); head.setMatrixAt(k, m); k++;
+    }
+    pole.count = arm.count = head.count = k; scene.add(pole, arm, head);
+  }
+  // 빌딩: 창문 무늬(밤에는 불 켜짐), 크기에 맞춰 창 간격 유지
+  {
+    const win = canvasTex(256, 256, (c, w, h) => {
+      c.fillStyle = '#ffffff'; c.fillRect(0, 0, w, h);
+      for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { c.fillStyle = '#5d6f85'; c.fillRect(x * 64 + 12, y * 64 + 14, 40, 34); c.fillStyle = '#8fa2b8'; c.fillRect(x * 64 + 12, y * 64 + 14, 40, 6); }
+    }, true);
+    const lit = canvasTex(256, 256, (c, w, h) => {
+      c.fillStyle = '#000'; c.fillRect(0, 0, w, h);
+      for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) if (Math.random() < 0.45) { c.fillStyle = Math.random() < 0.7 ? '#ffd88a' : '#cfe3ff'; c.fillRect(x * 64 + 12, y * 64 + 14, 40, 34); }
+    }, true);
+    const winMat = new THREE.MeshLambertMaterial({ map: win, vertexColors: true, emissive: '#ffffff', emissiveMap: lit, emissiveIntensity: 0 });
+    scene.userData.winMat = winMat;
+    const parts = [], col = new THREE.Color();
+    const COLS = ['#d8d2c4', '#c3cbd6', '#e6dccb', '#b8c2c9', '#d9c2ae', '#cfd6cf', '#a9b4c2', '#e8e4dc'];
+    const addB = (x, z, w, d, h, ry) => {
+      const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv, pos = g.attributes.position, nrm = g.attributes.normal;
+      for (let i = 0; i < uv.count; i++) {
+        const nx = nrm.getX(i), ny = nrm.getY(i);
+        if (Math.abs(ny) > 0.5) { uv.setXY(i, 0.01, 0.99); continue; }
+        const hor = Math.abs(nx) > 0.5 ? pos.getZ(i) : pos.getX(i);
+        uv.setXY(i, (hor + 50) / 16, (pos.getY(i) + h / 2) / 14);
+      }
+      g.translate(0, h / 2, 0); g.rotateY(ry); g.translate(x, 0, z);
+      col.set(COLS[Math.floor(Math.random() * COLS.length)]);
+      const c = new Float32Array(pos.count * 3); for (let i = 0; i < pos.count; i++) col.toArray(c, i * 3);
+      g.setAttribute('color', new THREE.BufferAttribute(c, 3)); parts.push(g);
+    };
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (const p of P) { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minZ = Math.min(minZ, p.z); maxZ = Math.max(maxZ, p.z); }
+    const clear = (x, z) => { // 트랙과 떨어진 거리 (출발선 관중석 근처는 더 넓게)
+      let best = Infinity, bi = 0;
+      for (let i = 0; i < N; i += 3) { const d = (P[i].x - x) ** 2 + (P[i].z - z) ** 2; if (d < best) { best = d; bi = i; } }
+      return Math.sqrt(best) - ((bi < 90 || bi > N - 90) ? 16 : 0);
+    };
+    const LOT = 34;
+    for (let x = minX - 260; x < maxX + 260; x += LOT) for (let z = minZ - 260; z < maxZ + 260; z += LOT) {
+      if (Math.random() < 0.12) continue;
+      const w = 14 + Math.random() * 16, d = 14 + Math.random() * 16, cx = x + (Math.random() - 0.5) * 4, cz = z + (Math.random() - 0.5) * 4;
+      const rr = Math.hypot(w, d) / 2;
+      if (clear(cx, cz) < WALL + 9 + rr) continue;
+      const far = Math.hypot(cx - CX, cz - CZ);
+      const h = 10 + Math.random() * (far < 300 ? 45 : 80) + (Math.random() < 0.12 ? 60 : 0);
+      addB(cx, cz, w, d, h, 0);
+    }
+    const geo = mergeGeometries(parts, false); parts.forEach((g) => g.dispose());
+    scene.add(new THREE.Mesh(geo, winMat));
   }
 }
 
@@ -215,7 +363,7 @@ function distToTrack(x, z, step = 6) {
 }
 
 // 길가 건물/관중석 몇 개 (지나가는 느낌)
-{
+if (!TRK.city) {
   const cols = ['#e8e2d0', '#d0dbe8', '#f0c9a0', '#c8e0c0', '#e8c8d8'];
   for (let i = 0; i < 26; i++) {
     const k = Math.floor(Math.random() * N); const s = Math.random() < 0.5 ? -1 : 1;
@@ -865,6 +1013,7 @@ function applyWeather(i, party = false) {
   scene.userData.roadMat.color.set(w.road || '#ffffff');
   stars.visible = !!w.night; rain.visible = !!w.rain;
   headL.intensity = w.night ? 380 : 0;
+  if (scene.userData.winMat) scene.userData.winMat.emissiveIntensity = w.night ? 1 : w.sunPos ? 0.35 : 0;
   wGrip = w.grip || 1;
   $('hWx').textContent = w.name;
 }
@@ -1169,6 +1318,13 @@ function physics(c, dt, gasOn, brakeOn, s) {
   c.x += -Math.sin(c.h) * c.v * dt + Math.cos(c.h) * c.sv * dt;
   c.z += -Math.cos(c.h) * c.v * dt - Math.sin(c.h) * c.sv * dt;
   const r = nearest(c);
+  if (TRK.city && Math.abs(c.lat) > WALL - 1) { // 도심 방호벽: 긁으며 느려지고 차 머리가 길 방향으로
+    const o = Math.sign(c.lat) * (WALL - 1), i = c.idx;
+    c.x = P[i].x + R[i].x * o; c.z = P[i].z + R[i].z * o; c.lat = o; c.sv = 0;
+    c.v *= Math.max(0, 1 - dt * 2.2);
+    const dh = Math.atan2(Math.sin(headingOf(T[i]) - c.h), Math.cos(headingOf(T[i]) - c.h)); c.h += dh * Math.min(1, dt * 6);
+    c.wallT = 0.25;
+  }
   if (Math.abs(c.lat) > 30) { // 보이지 않는 벽
     const o = Math.sign(c.lat) * 30, i = c.idx;
     c.x = P[i].x + R[i].x * o; c.z = P[i].z + R[i].z * o; c.v *= 0.5; c.lat = o;
@@ -1341,12 +1497,13 @@ function setMsg(text, ms = 1200, small = false) {
 }
 function refreshHome() {
   const bits = [];
-  bits.push(`<div><small>최고 랩</small><b>${bestLap ? fmt(bestLap) : '--:--'}</b></div>`);
+  bits.push(`<div><small>최고 랩 · ${TRK.name}</small><b>${bestLap ? fmt(bestLap) : '--:--'}</b></div>`);
   bits.push(`<div><small>우승</small><b>${wins}</b></div>`);
   if (season && season.round > 0 && season.round < SEASON_N) bits.push(`<div><small>시즌</small><b>${season.round}/${SEASON_N}</b></div>`);
   $('homeBest').innerHTML = bits.join('');
   $('seasonSub').textContent = season && season.round > 0 && season.round < SEASON_N ? `${season.round}/${SEASON_N}경기 · 내 점수 ${season.pts[ME_KEY]}점` : `${SEASON_N}경기 · 점수 모아 챔피언`;
   for (const b of $('diffSeg').querySelectorAll('button')) b.classList.toggle('on', +b.dataset.d === diff);
+  for (const b of $('trackSeg').querySelectorAll('button')) b.classList.toggle('on', +b.dataset.t === trackIdx);
 }
 
 const timeout = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(r, ms))]);
@@ -1478,7 +1635,8 @@ function raceDone() {
 
 /* ---------------- 시즌 (5경기) ---------------- */
 const SEASON_N = 5, POINTS = [25, 18, 15, 12, 10, 8, 6, 4];
-const ROUND_NAME = ['봄 그랑프리', '여름 그랑프리', '바다 그랑프리', '단풍 그랑프리', '마지막 그랑프리'];
+const ROUND_NAME = ['봄 그랑프리', '여름 그랑프리', '도심 그랑프리', '단풍 그랑프리', '마지막 그랑프리'];
+const ROUND_TRACK = [0, 0, 1, 0, 0]; // 라운드마다 달리는 트랙 (TRACKS 번호)
 let season = store.get('hr-season', null); // { on, round(끝낸 경기 수), shapes[], pts{키:점수}, wins{}, diff }
 if (season) season.on = false;
 const ME_KEY = '__me';
@@ -1493,16 +1651,27 @@ function seasonTable(gain = {}) {
   all.sort((a, b) => (season.pts[b.k] || 0) - (season.pts[a.k] || 0) || (season.wins[b.k] || 0) - (season.wins[a.k] || 0) || (b.me ? 1 : 0) - (a.me ? 1 : 0));
   return all.map((r, i) => ({ rk: i + 1, name: r.name, color: r.color, val: `${season.pts[r.k] || 0}점`, gap: gain[r.k] ? `+${gain[r.k]}` : '', me: r.me, k: r.k }));
 }
-function seasonHome() { // 홈의 시즌 버튼: 이어 하기 / 새로 시작
+function seasonHome(resumed = false) { // 홈의 시즌 버튼: 이어 하기 / 새로 시작 (resumed: 트랙을 바꾸느라 새로 열린 뒤)
   if (!season || season.round >= SEASON_N) seasonNew();
   season.on = true; diff = season.diff; store.set('hr-diff', diff); refreshHome();
-  if (season.round === 0) return seasonRound();
-  openResult({ title: `🏆 시즌 ${season.round}/${SEASON_N}경기 끝`, sub: `다음: <b>${season.round + 1}라운드 · ${ROUND_NAME[season.round]}</b> · ${DIFF_NAME[diff]}`,
-    rows2: seasonTable(), rows2Title: '시즌 순위',
-    main: [`▶ ${season.round + 1}라운드 시작`, seasonRound], alt: ['새 시즌 처음부터', () => { seasonNew(); seasonRound(); }] });
+  if (season.round === 0 && !resumed) return seasonRound();
+  const go = async () => { unlockAudio(); await askSensors(); seasonRound(); };
+  openResult({ title: season.round ? `🏆 시즌 ${season.round}/${SEASON_N}경기 끝` : '🏆 새 시즌',
+    sub: `다음: <b>${season.round + 1}라운드 · ${ROUND_NAME[season.round]}</b> · ${TRACKS[ROUND_TRACK[season.round]].name} 트랙 · ${DIFF_NAME[diff]}`,
+    rows2: season.round ? seasonTable() : null, rows2Title: '시즌 순위',
+    main: [`▶ ${season.round + 1}라운드 시작`, go], alt: resumed ? null : ['새 시즌 처음부터', () => { seasonNew(); seasonRound(); }] });
   showOnly('result');
 }
-function seasonRound() { season.on = true; startQuali(); }
+function seasonRound() {
+  season.on = true;
+  const t = ROUND_TRACK[season.round] ?? 0;
+  if (t !== trackIdx) { // 다른 트랙: 그 트랙으로 새로 열고 이어서
+    store.set('hr-season', season); store.set('hr-track', t); store.set('hr-resume', 'season');
+    showOnly(null); setMsg(`${TRACKS[t].name} 트랙으로 이동 중…`, 3000, true);
+    setTimeout(() => location.reload(), 300); return;
+  }
+  startQuali();
+}
 function seasonAfterRace(finishOrder, rows, title, sub) {
   const gain = {};
   finishOrder.forEach((c, i) => { const k = keyOf(c); gain[k] = POINTS[i] || 0; season.pts[k] = (season.pts[k] || 0) + gain[k]; });
@@ -1660,7 +1829,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 
 /* ---------------- 순위표 ---------------- */
 let rankMod = null;
-const rank = () => (rankMod ||= import('./rank.js'));
+const rank = () => (rankMod ||= import('./rank.js').then((m) => { m.useTrack(TRACK_ID); return m; }));
 async function sendRank() {
   const g = localGhost();
   if (!bestLap || !myName) return;
@@ -1789,6 +1958,12 @@ $('seasonBtn').onclick = async () => { unlockAudio(); await askSensors(); season
 $('boardBtn').onclick = openBoard;
 $('boardClose').onclick = () => showOnly('home');
 for (const b of $('diffSeg').querySelectorAll('button')) b.onclick = () => { diff = +b.dataset.d; store.set('hr-diff', diff); refreshHome(); };
+for (const b of $('trackSeg').querySelectorAll('button')) b.onclick = () => { // 트랙 바꾸기 = 그 트랙으로 새로 열기
+  const t = +b.dataset.t; if (t === trackIdx) return;
+  store.set('hr-track', t); if (season) season.on = false;
+  setMsg(`${TRACKS[t].name} 트랙으로 이동 중…`, 3000, true); setTimeout(() => location.reload(), 200);
+};
+document.querySelector('#board h2').textContent = `🏆 한 바퀴 순위표 · ${TRK.name}`;
 $('resumeBtn').onclick = () => { showOnly(null); state = 'race'; mus('pause', false); };
 $('recenterBtn').onclick = () => calibrate(() => { state = 'race'; mus('pause', false); });
 $('quitBtn').onclick = goHome;
@@ -2217,6 +2392,7 @@ function resize() {
 addEventListener('resize', resize); resize();
 placeCar(me, 8, 0, true);
 refreshHome();
+if (store.get('hr-resume', null) === 'season') { store.set('hr-resume', null); seasonHome(true); } // 시즌 중 트랙을 바꾸느라 새로 열림
 
 function frame(now) {
   requestAnimationFrame(frame);
