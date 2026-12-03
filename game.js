@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-const VERSION = '2.3'; // 바꿀 때마다 올리기 (index.html, controller.html, controller.js도 같이)
+const VERSION = '2.4'; // 바꿀 때마다 올리기 (index.html, controller.html, controller.js도 같이)
 // 새 버전이 올라왔는데 폰·태블릿이 예전 파일을 기억하고 있으면 한 번 새로 받아온다
 fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then((j) => {
   if (!j?.v || j.v === VERSION) return;
@@ -1216,6 +1216,12 @@ function aiControl(c, dt, list) {
   return { gas: c.v < vt - 0.3, brake: c.v > vt + 1.5, s };
 }
 
+// 자동 가속용 목표 속도: 컴퓨터 차와 같은 커브 속도표(조금 더 과감하게)
+function autoSpeed(c) {
+  const cst = c.st || SHAPES[0].st, gEff = cst.grip * (wGrip < 1 ? wGrip * cst.rain : 1);
+  return Math.min(58 * cst.top, VT[(c.idx + Math.round((4 + c.v * 0.3) / SEG)) % N] * Math.sqrt(gEff) * 1.03);
+}
+
 // 퀄리파잉: 컴퓨터 차는 혼자 한 바퀴를 실제로 달려 본 기록을 쓴다
 function aiQualiTime(c) {
   const t0 = newCar({ ai: aiBrain(c.ai.skill, 0), st: c.st });
@@ -1678,8 +1684,12 @@ function step(dt) {
   const userDrive = state === 'race' && !me.done;
   const s = steerInput();
   me.steer = s;
-  let gasOn = userDrive && !!(pedal.gas || keys.ArrowUp || keys.w || (autoGas && !pedal.brake && !keys.ArrowDown));
-  let brakeOn = userDrive && !!(pedal.brake || keys.ArrowDown || keys.s);
+  const handGas = !!(pedal.gas || keys.ArrowUp || keys.w), handBrake = !!(pedal.brake || keys.ArrowDown || keys.s);
+  // 자동 가속: 앞 커브에 알맞은 속도까지만 밟고, 너무 빠르면 살짝 브레이크 (직접 누르면 그게 먼저)
+  const autoOn = userDrive && autoGas && !handGas && !handBrake;
+  const avt = autoOn ? autoSpeed(me) : 0;
+  let gasOn = userDrive && (handGas || (autoOn && me.v < avt - 0.3));
+  let brakeOn = userDrive && (handBrake || (autoOn && me.v > avt + 2.5));
   if (state === 'lights') { myCtl = { gas: !!(pedal.gas || keys.ArrowUp || keys.w), brake: false }; return myCtl; }
   if (!driving) { // 멈춘 상태: 제자리
     if (state === 'home' || state === 'calib') { for (let i = 0; i < 2; i++) physics(me, dt / 2, false, true, 0); }
@@ -2128,7 +2138,8 @@ window.__game = { THREE, makeCarMesh,
     const st0 = state;
     while (t < sec && (state === 'race' || state === st0)) {
       if (state !== 'race') break;
-      if (steerFn) { tilt = steerFn(me) * (sensDeg * Math.PI / 180); pedal.gas = true; }
+      if (steerFn === 'auto' || steerFn === 'full') { me.ai = brain; const k = aiControl(me, dt, cars); me.ai = null; tilt = Math.sign(k.s) * Math.pow(Math.abs(k.s), 0.8) * (sensDeg * Math.PI / 180); pedal.gas = steerFn === 'full'; pedal.brake = false; }
+      else if (steerFn) { tilt = steerFn(me) * (sensDeg * Math.PI / 180); pedal.gas = true; }
       else { me.ai = brain; const k = aiControl(me, dt, cars); me.ai = null; tilt = Math.sign(k.s) * Math.pow(Math.abs(k.s), 0.8) * (sensDeg * Math.PI / 180); pedal.gas = k.gas; pedal.brake = k.brake; }
       step(dt); t += dt;
     }
