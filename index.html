@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=2.5">
+<link rel="stylesheet" href="style.css?v=2.6">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body>
@@ -54,10 +54,13 @@
     <p class="sub">폰을 핸들처럼 잡고 돌려서 운전해요 · 오른쪽 엄지 가속, 왼쪽 엄지 브레이크</p>
     <div class="modes">
       <button id="ttBtn" class="mode">
-        <b>⏱ 기록 도전</b><span>3바퀴 · 유령 차와 겨루기</span>
+        <b>⏱ 기록 도전</b><span>3바퀴 · 유령과 대결</span>
       </button>
       <button id="realBtn" class="mode real">
-        <b>🏁 리얼 레이싱</b><span>퀄리파잉 → 출발 순서 → 결승</span>
+        <b>🏁 리얼 레이싱</b><span>퀄리파잉 → 결승</span>
+      </button>
+      <button id="seasonBtn" class="mode season">
+        <b>🏆 시즌</b><span id="seasonSub">5경기 · 점수 모아 챔피언</span>
       </button>
     </div>
     <div class="seg" id="diffSeg" aria-label="상대 실력">
@@ -121,6 +124,11 @@
 </div>
 
 <!-- 결과 / 출발 순서 (공용) -->
+<div id="podium" class="hide">
+  <div class="pod-title" id="podTitle">포디움</div>
+  <div class="pod-names" id="podNames"></div>
+  <button id="podOk">결과 보기 ›</button>
+</div>
 <div id="result" class="card-wrap hide">
   <div class="card wide">
     <h2 id="resTitle">🏁 완주!</h2>
@@ -128,6 +136,8 @@
     <div id="resSub" class="res-laps"></div>
     <div id="resNew" class="newrec hide"></div>
     <div id="resTable" class="table"></div>
+    <div id="resT2h" class="t2h hide"></div>
+    <div id="resTable2" class="table hide"></div>
     <div id="nameRow" class="name-row hide">
       <input id="nameIn" maxlength="12" placeholder="내 이름 (순위표에 보여요)">
       <button id="nameOk">순위표에 올리기</button>
@@ -176,6 +186,6 @@
 <div id="rotate" class="hide"><div>📱↻<br>폰을 <b>가로</b>로 돌려 주세요</div></div>
 
 <script src="qrcode.min.js"></script>
-<script type="module" src="game.js?v=2.5"></script>
+<script type="module" src="game.js?v=2.6"></script>
 </body>
 </html>

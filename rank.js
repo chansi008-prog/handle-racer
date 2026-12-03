@@ -1,6 +1,6 @@
 // 핸들 레이싱 온라인 순위표 (한 바퀴 기록, 낮을수록 좋음)
-// 저장 위치: hr/lap/{uid} = { n: 이름, t: 랩 기록(ms), at: 서버 시각 }
-//           hr/ghost/{uid} = { t, p: 유령 차 경로(JSON 문자열) }
+// 저장 위치: hr/lap2/{uid} = { n: 이름, t: 랩 기록(ms), at: 서버 시각 }
+//           hr/ghost2/{uid} = { t, p: 유령 차 경로(JSON 문자열) }
 // 기기마다 익명 아이디(로그인 없음). 기록은 더 빠를 때만 바뀐다 (규칙에서도 막는다).
 // 주소에 ?test=1 이 있으면 서버 대신 이 브라우저에만 저장하는 테스트 모드.
 import { firebaseConfig } from './config.js';
@@ -58,22 +58,22 @@ const order = (list) => list.sort((a, b) => a.t - b.t || a.at - b.at);
 
 // 랩 기록 올리기 (더 빠를 때만) + 유령 경로 → 내 순위 (100위 밖이면 0)
 export async function submit(name, ms, ghostStr) {
-  const x = await db(), p = `hr/lap/${x.uid}`;
+  const x = await db(), p = `hr/lap2/${x.uid}`;
   const old = await x.get(p);
   if (!old || ms < old.t) {
     await x.put(p, { n: name, t: ms });
-    if (ghostStr) await x.put(`hr/ghost/${x.uid}`, { t: ms, p: ghostStr }, false);
+    if (ghostStr) await x.put(`hr/ghost2/${x.uid}`, { t: ms, p: ghostStr }, false);
   } else if (old.n !== name) await x.put(p, { n: name, t: old.t });
-  const list = order(await x.top('hr/lap'));
+  const list = order(await x.top('hr/lap2'));
   return list.findIndex((e) => e.uid === x.uid) + 1;
 }
 
 export async function board() {
   const x = await db();
-  return { list: order(await x.top('hr/lap')), me: x.uid };
+  return { list: order(await x.top('hr/lap2')), me: x.uid };
 }
 
 export async function ghostOf(uid) {
   const x = await db();
-  return x.get(`hr/ghost/${uid}`);
+  return x.get(`hr/ghost2/${uid}`);
 }

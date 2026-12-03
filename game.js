@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-const VERSION = '2.5'; // 바꿀 때마다 올리기 (index.html, controller.html, controller.js도 같이)
+const VERSION = '2.6'; // 바꿀 때마다 올리기 (index.html, controller.html, controller.js도 같이)
 // 새 버전이 올라왔는데 폰·태블릿이 예전 파일을 기억하고 있으면 한 번 새로 받아온다
 fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then((j) => {
   if (!j?.v || j.v === VERSION) return;
@@ -21,10 +21,14 @@ const HALF = ROAD_W / 2;
 const CURB = 1.4;
 
 /* ---------------- 트랙 ---------------- */
-const CTRL = [[0, 0], [0, -200], [40, -330], [160, -370], [270, -310], [290, -190], [200, -110],
-  [215, 0], [320, 60], [335, 190], [230, 250], [90, 230], [20, 140]];
-const curve = new THREE.CatmullRomCurve3(CTRL.map(([x, z]) => new THREE.Vector3(x, 0, z)), true, 'centripetal');
-const N = 1600;
+// 한 바퀴 약 2.6km (1분 안팎): 긴 출발 직선 → 1번 코너 → 헤어핀 → S자 → 빠른 오른쪽 → 뒤쪽 굽이길
+const CTRL = [[0, 0], [0, -260], [30, -380], [130, -420], [240, -400], [300, -330], [280, -250], [210, -210],
+  [190, -140], [250, -90], [360, -110], [450, -180], [520, -150], [540, -40], [480, 40], [400, 60], [380, 140],
+  [430, 220], [400, 300], [300, 330], [180, 300], [130, 230], [60, 220], [10, 150]];
+const TRACK_ID = 2; // 트랙을 바꾸면 올린다 (기록·유령을 따로 모음)
+const TK = 0.92; // 트랙 크기 배율
+const curve = new THREE.CatmullRomCurve3(CTRL.map(([x, z]) => new THREE.Vector3(x * TK, 0, z * TK)), true, 'centripetal');
+const N = 2400;
 const TRACK_LEN = curve.getLength();
 const SEG = TRACK_LEN / N;
 const P = curve.getSpacedPoints(N).slice(0, N).map((v) => ({ x: v.x, z: v.z }));
@@ -81,7 +85,7 @@ function noise(g, w, h, base, amp, n) {
 }
 
 // 잔디
-const CX = 170, CZ = -60;
+const CX = 248, CZ = -41;
 {
   const tex = canvasTex(256, 256, (g, w, h) => noise(g, w, h, '#5f9e3a', 0.22, 5000), true);
   tex.repeat.set(500, 500);
@@ -149,14 +153,14 @@ function distToTrack(x, z, step = 6) {
 
 // 나무
 {
-  const COUNT = 700;
+  const COUNT = 1000;
   const leaf = new THREE.InstancedMesh(new THREE.ConeGeometry(2.4, 7, 7), new THREE.MeshLambertMaterial({ color: '#ffffff' }), COUNT);
   const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.3, 0.4, 2, 6), new THREE.MeshLambertMaterial({ color: '#6b4a2b' }), COUNT);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
   const col = new THREE.Color(); let k = 0, tries = 0;
   while (k < COUNT && tries < 8000) {
     tries++;
-    const x = CX + (Math.random() - 0.5) * 900, z = CZ + (Math.random() - 0.5) * 900;
+    const x = CX + (Math.random() - 0.5) * 1150, z = CZ + (Math.random() - 0.5) * 1150;
     if (distToTrack(x, z) < 20) continue;
     const sc = 0.7 + Math.random() * 0.9;
     s.set(sc, sc, sc); p.set(x, 2 * sc + 3.5 * sc, z); m.compose(p, q, s); leaf.setMatrixAt(k, m);
@@ -1186,7 +1190,7 @@ function buildAI() {
   const [lo, hi] = DIFF[diff];
   ais = AI_SET.map((a, i) => newCar({ ...a, mesh: aiMeshes[i],
     ai: aiBrain(lo + ((hi - lo) * (i + Math.random() * 0.8)) / AI_SET.length, ((i % 3) - 1) * 2.6) }));
-  aiMeshes.forEach((m, i) => { const sh = Math.floor(Math.random() * SHAPES.length); restyleCar(m, AI_SET[i].color, sh); ais[i].shape = sh; ais[i].st = statOf(sh); });
+  aiMeshes.forEach((m, i) => { const sh = season?.on ? season.shapes[i] : Math.floor(Math.random() * SHAPES.length); restyleCar(m, AI_SET[i].color, sh); ais[i].shape = sh; ais[i].st = statOf(sh); });
 }
 
 function aiControl(c, dt, list) {
@@ -1283,14 +1287,14 @@ function ghostPose(g, t) {
   let dh = p[b + 2] / 100 - p[a + 2] / 100; dh = wrap(dh);
   return { x: (p[a] + (p[b] - p[a]) * k) / 10, z: (p[a + 1] + (p[b + 1] - p[a + 1]) * k) / 10, h: p[a + 2] / 100 + dh * k };
 }
-const localGhost = () => store.get('hr-ghost', null);
+const localGhost = () => store.get('hr-ghost' + TRACK_ID, null);
 
 /* ---------------- 게임 상태 ---------------- */
 let state = 'home';     // home | calib | lights | race | paused | done
 let mode = 'tt';        // tt(기록 도전) | quali | race
 let raceT = 0, wrongT = 0;
 const LAPS = 3, RACE_LAPS = 3;
-let bestLap = store.get('hr-bestlap', null);
+let bestLap = store.get('hr-bestlap' + TRACK_ID, null);
 let myName = store.get('hr-name', '');
 let wins = store.get('hr-wins', 0);
 let quali = [];        // [{car, t}]
@@ -1311,6 +1315,7 @@ function refreshHome() {
   if (bestLap) bits.push(`최고 랩 <b>${fmt(bestLap)}</b>`);
   if (wins) bits.push(`리얼 레이싱 우승 <b>${wins}</b>회`);
   $('homeBest').innerHTML = bits.join(' · ');
+  $('seasonSub').textContent = season && season.round > 0 && season.round < SEASON_N ? `${season.round}/${SEASON_N}경기 · 내 점수 ${season.pts[ME_KEY]}점` : `${SEASON_N}경기 · 점수 모아 챔피언`;
   for (const b of $('diffSeg').querySelectorAll('button')) b.classList.toggle('on', +b.dataset.d === diff);
 }
 
@@ -1364,7 +1369,7 @@ function startQuali() {
   mode = 'quali'; const w = pickWeather(); buildAI(); cars = [me]; placeCar(me, 60, 0, true); raceT = 0; rec = []; ghost = null; newBestThisRun = false;
   showDriveUI();
   quali = ais.map((c) => ({ car: c, t: aiQualiTime(c) }));
-  calibrate(() => { state = 'race'; mus('hit'); setMsg(`${w.name} · 퀄리파잉 · 한 바퀴 기록`, 2000, true); }, '퀄리파잉 · 핸들을 똑바로 잡아 주세요');
+  calibrate(() => { state = 'race'; mus('hit'); setMsg(`${season?.on ? `시즌 ${season.round + 1}라운드 · ` : ''}${w.name} · 퀄리파잉 · 한 바퀴 기록`, 2000, true); }, '퀄리파잉 · 핸들을 똑바로 잡아 주세요');
 }
 function qualiDone(t) {
   state = 'done'; mus('finish', false);
@@ -1376,7 +1381,7 @@ function qualiDone(t) {
     openResult({
       title: '퀄리파잉 결과', time: fmt(t), sub: `결승 출발 순서 <b>${pos}번째</b>`,
       rows: all.map((q, i) => ({ rk: i + 1, name: q.car.me ? myLabel() : q.car.name, color: q.car.color, val: fmt(q.t), gap: i ? `+${(q.t - all[0].t).toFixed(2)}` : '', me: q.car.me })),
-      main: ['🏁 결승 출발', startFinal], alt: ['퀄리파잉 다시 하기', startQuali],
+      main: ['🏁 결승 출발', startFinal], alt: season?.on ? null : ['퀄리파잉 다시 하기', startQuali],
     });
   }, FAST ? 0 : 1100);
 }
@@ -1432,15 +1437,162 @@ function raceDone() {
   cheer(1);
   setMsg(pos === 1 ? '🏆 우승!' : `🏁 ${pos}위`, 1400);
   buzz(pos === 1 ? 200 : 80, true);
-  setTimeout(() => {
-    openResult({
-      title: pos === 1 ? '🏆 우승!' : `결승 ${pos}위`, time: fmt(me.finishT),
-      sub: `${DIFF_NAME[diff]} · ${RACE_LAPS}바퀴 · 최고 랩 ${fmt(Math.min(...me.laps))}`,
-      rows: order.map((o, i) => ({ rk: i + 1, name: o.c.me ? myLabel() : o.c.name, color: o.c.color, val: fmt(o.t), gap: i ? `+${(o.t - order[0].t).toFixed(2)}` : '', me: o.c.me })),
-      main: ['퀄리파잉부터 다시', startQuali], alt: ['같은 출발 순서로 결승 다시', startFinal],
-    });
-  }, FAST ? 0 : 1500);
+  const rows = order.map((o, i) => ({ rk: i + 1, name: o.c.me ? myLabel() : o.c.name, color: o.c.color, val: fmt(o.t), gap: i ? `+${(o.t - order[0].t).toFixed(2)}` : '', me: o.c.me }));
+  const sub = `${DIFF_NAME[diff]} · ${RACE_LAPS}바퀴 · 최고 랩 ${fmt(Math.min(...me.laps))}`;
+  const title = pos === 1 ? '🏆 우승!' : `결승 ${pos}위`;
+  const show = season?.on ? () => seasonAfterRace(order.map((o) => o.c), rows, title, sub)
+    : () => openResult({ title, time: fmt(me.finishT), sub, rows,
+      main: ['퀄리파잉부터 다시', startQuali], alt: ['같은 출발 순서로 결승 다시', startFinal] });
+  setTimeout(() => podiumShow(order.slice(0, 3).map((o) => o.c), season?.on ? `${season.round + 1}라운드 포디움` : '포디움', show), FAST ? 0 : 2200);
 }
+
+/* ---------------- 시즌 (5경기) ---------------- */
+const SEASON_N = 5, POINTS = [25, 18, 15, 12, 10, 8, 6, 4];
+const ROUND_NAME = ['봄 그랑프리', '여름 그랑프리', '바다 그랑프리', '단풍 그랑프리', '마지막 그랑프리'];
+let season = store.get('hr-season', null); // { on, round(끝낸 경기 수), shapes[], pts{키:점수}, wins{}, diff }
+if (season) season.on = false;
+const ME_KEY = '__me';
+const keyOf = (c) => (c.me ? ME_KEY : c.name);
+function seasonNew() {
+  season = { on: true, round: 0, diff, shapes: AI_SET.map(() => Math.floor(Math.random() * SHAPES.length)), pts: {}, wins: {} };
+  for (const k of [ME_KEY, ...AI_SET.map((a) => a.name)]) { season.pts[k] = 0; season.wins[k] = 0; }
+  store.set('hr-season', season);
+}
+function seasonTable(gain = {}) {
+  const all = [{ k: ME_KEY, name: myLabel(), color: myColor, me: true }, ...AI_SET.map((a) => ({ k: a.name, name: a.name, color: a.color }))];
+  all.sort((a, b) => (season.pts[b.k] || 0) - (season.pts[a.k] || 0) || (season.wins[b.k] || 0) - (season.wins[a.k] || 0) || (b.me ? 1 : 0) - (a.me ? 1 : 0));
+  return all.map((r, i) => ({ rk: i + 1, name: r.name, color: r.color, val: `${season.pts[r.k] || 0}점`, gap: gain[r.k] ? `+${gain[r.k]}` : '', me: r.me, k: r.k }));
+}
+function seasonHome() { // 홈의 시즌 버튼: 이어 하기 / 새로 시작
+  if (!season || season.round >= SEASON_N) seasonNew();
+  season.on = true; diff = season.diff; store.set('hr-diff', diff); refreshHome();
+  if (season.round === 0) return seasonRound();
+  openResult({ title: `🏆 시즌 ${season.round}/${SEASON_N}경기 끝`, sub: `다음: <b>${season.round + 1}라운드 · ${ROUND_NAME[season.round]}</b> · ${DIFF_NAME[diff]}`,
+    rows2: seasonTable(), rows2Title: '시즌 순위',
+    main: [`▶ ${season.round + 1}라운드 시작`, seasonRound], alt: ['새 시즌 처음부터', () => { seasonNew(); seasonRound(); }] });
+  showOnly('result');
+}
+function seasonRound() { season.on = true; startQuali(); }
+function seasonAfterRace(finishOrder, rows, title, sub) {
+  const gain = {};
+  finishOrder.forEach((c, i) => { const k = keyOf(c); gain[k] = POINTS[i] || 0; season.pts[k] = (season.pts[k] || 0) + gain[k]; });
+  const wk = keyOf(finishOrder[0]); season.wins[wk] = (season.wins[wk] || 0) + 1;
+  season.round++; store.set('hr-season', season);
+  const tbl = seasonTable(gain), myRank = tbl.find((r) => r.me).rk;
+  const last = season.round >= SEASON_N;
+  const next = () => {
+    if (!last) { seasonRound(); return; }
+    // 시즌 끝: 종합 순위 위 세 명으로 시상식
+    const top = tbl.slice(0, 3).map((r) => (r.me ? me : ais.find((a) => a.name === r.k)));
+    const champ = tbl[0];
+    if (champ.me) { wins++; store.set('hr-wins', wins); }
+    podiumShow(top, '🏆 시즌 챔피언', () => {
+      openResult({
+        title: champ.me ? '🏆 시즌 챔피언!' : `시즌 종합 ${myRank}위`, time: `${season.pts[ME_KEY]}점`,
+        sub: `${SEASON_N}경기 · 챔피언 <b>${esc(champ.name)}</b> (${season.pts[champ.k]}점)`,
+        rows2: tbl, rows2Title: '시즌 최종 순위',
+        main: ['새 시즌 시작', () => { seasonNew(); seasonRound(); }],
+      });
+      showOnly('result');
+    });
+  };
+  openResult({ title: `${season.round}라운드 · ${title}`, time: `+${gain[ME_KEY]}점`, sub: `${ROUND_NAME[season.round - 1]} · ${sub} · 시즌 ${myRank}위`,
+    rows, rows2: tbl, rows2Title: `시즌 순위 (${season.round}/${SEASON_N})`,
+    main: [last ? '🏆 시즌 시상식' : `▶ ${season.round + 1}라운드 · ${ROUND_NAME[season.round]}`, next] });
+  showOnly('result');
+}
+
+/* ---------------- 포디움 ---------------- */
+const podium = (() => {
+  const ip = 70, g = new THREE.Group();
+  g.position.set(P[ip].x, 0, P[ip].z); g.rotation.y = headingOf(T[ip]);
+  const blockMat = new THREE.MeshStandardMaterial({ color: '#f2f4f7', roughness: 0.5 });
+  const tops = ['#e8b923', '#c7ccd3', '#c0793a'].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.25, metalness: 0.7 }));
+  const spots = [[0, 1.7], [-5.2, 1.15], [5.2, 0.7]]; // 1, 2, 3등 [x, 높이]
+  spots.forEach(([x, h], i) => {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(5, h, 6.5), blockMat); b.position.set(x, h / 2, 0); g.add(b);
+    const t = new THREE.Mesh(new THREE.BoxGeometry(5.1, 0.12, 6.6), tops[i]); t.position.set(x, h + 0.06, 0); g.add(t);
+    const sz = Math.min(1.2, h * 0.8);
+    const n = new THREE.Mesh(new THREE.PlaneGeometry(sz, sz), new THREE.MeshBasicMaterial({ transparent: true, map: canvasTex(128, 128, (c) => {
+      c.fillStyle = ['#e8b923', '#9aa3ad', '#c0793a'][i]; c.beginPath(); c.arc(64, 64, 60, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#fff'; c.font = '900 84px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(i + 1), 64, 70);
+    }) }));
+    n.position.set(x, h / 2, 3.26); g.add(n);
+  });
+  // 뒤 배경판
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(20, 7), new THREE.MeshBasicMaterial({ map: canvasTex(1024, 360, (c, w, h) => {
+    c.fillStyle = '#1d2433'; c.fillRect(0, 0, w, h);
+    for (let x = 0; x < w / 32; x++) for (let y = 0; y < 2; y++) { c.fillStyle = (x + y) % 2 ? '#111' : '#fff'; c.fillRect(x * 32, y * 32, 32, 32); }
+    c.fillStyle = '#ffcc00'; c.font = 'italic 900 120px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('HANDLE RACING', w / 2, 175);
+    c.fillStyle = '#fff'; c.font = 'bold 54px sans-serif'; c.fillText('★  포디움  ★', w / 2, 292);
+  }) }));
+  wall.position.set(0, 4.2, -4.5); g.add(wall);
+  for (const x of [-10, 10]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.4, 8, 0.4), blockMat); p.position.set(x, 4, -4.5); g.add(p); }
+  // 우승 트로피
+  const cup = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [0.32, 0], [0.32, 0.08], [0.1, 0.16], [0.08, 0.5], [0.12, 0.56], [0.34, 0.7], [0.42, 1.05], [0.4, 1.1], [0, 1.0]].map(([x, y]) => new THREE.Vector2(x, y)), 24), tops[0]);
+  cup.position.set(0, 1.76, 3.0); g.add(cup);
+  // 시상대 조명 (밤에도 잘 보이게)
+  for (const x of [-6, 6]) { const L = new THREE.PointLight('#fff4dc', 90, 26, 1.6); L.position.set(x, 7, 7); g.add(L); }
+  // 꽃가루
+  const CN = 420, conf = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.22, 0.12), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), CN);
+  const cs = [], col = new THREE.Color(), cc = ['#e8402a', '#ffcc00', '#1f8fff', '#22b35a', '#ffffff', '#ff7ac8', '#ff8700'];
+  for (let i = 0; i < CN; i++) { cs.push({ x: 0, y: -1, z: 0, vy: 0, a: 0, sp: 0, ph: 0 }); conf.setColorAt(i, col.set(cc[i % cc.length])); }
+  conf.frustumCulled = false; g.add(conf);
+  g.visible = false; scene.add(g);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
+  const spawn = (o, top) => { o.x = (Math.random() - 0.5) * 18; o.z = (Math.random() - 0.5) * 9 + 1; o.y = top ? 9 + Math.random() * 8 : Math.random() * 14; o.vy = 1.2 + Math.random() * 1.6; o.a = Math.random() * 6; o.sp = 2 + Math.random() * 5; o.ph = Math.random() * 6; };
+  let on = false, t = 0;
+  return {
+    get on() { return on; },
+    start(list) {
+      on = true; t = 0; g.visible = true; cockpit.visible = false;
+      list.forEach((c, i) => {
+        const m = c && (c.me ? myMesh : c.mesh); if (!m) return;
+        const [x, h] = spots[i]; v.set(x, h + 0.12, -0.4); g.localToWorld(v);
+        m.position.copy(v); m.rotation.y = g.rotation.y + Math.PI + (i === 1 ? -0.25 : i === 2 ? 0.25 : 0);
+        if (m.userData.body) m.userData.body.rotation.set(0, 0, 0);
+        m.visible = true;
+      });
+      cs.forEach((o) => spawn(o, false));
+    },
+    stop() { on = false; g.visible = false; },
+    frame(dt) {
+      t += dt;
+      for (let i = 0; i < CN; i++) {
+        const o = cs[i]; o.y -= o.vy * dt; o.a += o.sp * dt; if (o.y < 0.05) spawn(o, true);
+        e.set(o.a, o.a * 0.7, o.ph); q.setFromEuler(e); v.set(o.x + Math.sin(t * 1.3 + o.ph) * 0.6, o.y, o.z);
+        m4.compose(v, q, one); conf.setMatrixAt(i, m4);
+      }
+      conf.instanceMatrix.needsUpdate = true;
+      // 카메라: 앞에서 천천히 좌우로 돌며 다가간다
+      rig.position.copy(g.position); rig.rotation.y = g.rotation.y;
+      const a = Math.sin(t * 0.25) * 0.38, d = 17 - Math.min(4, t * 0.6), y = 3.4;
+      camera.position.set(Math.sin(a) * d, y, Math.cos(a) * d);
+      camera.rotation.set(-Math.atan2(y - 2.0, d), a, 0);
+      camera.fov = 50; camera.updateProjectionMatrix();
+    },
+  };
+})();
+let podiumNext = null;
+function podiumShow(list, title, next) {
+  state = 'podium'; podiumNext = next;
+  showOnly(null);
+  $('hud').classList.add('hide'); $('pedals').classList.add('hide'); $('backBtn').classList.add('hide');
+  for (const c of cars) if (c.mesh) c.mesh.visible = false;
+  for (const a of aiMeshes) a.visible = false;
+  myMesh.visible = false; ghostMesh.visible = false;
+  podium.start(list);
+  $('podTitle').textContent = title;
+  $('podNames').innerHTML = [1, 0, 2].map((i) => (list[i] ? `<div class="pn p${i + 1}"><b>${i + 1}</b><i class="dot" style="background:${list[i].color}"></i>${esc(list[i].me ? myLabel() : list[i].name)}</div>` : '')).join('');
+  $('podium').classList.remove('hide');
+  cheer(1); buzz(list[0]?.me ? 220 : 60, true);
+}
+function podiumEnd() {
+  if (!podium.on) return;
+  podium.stop(); $('podium').classList.add('hide'); state = 'done';
+  const n = podiumNext; podiumNext = null; n?.();
+}
+$('podOk').onclick = podiumEnd;
 
 function ttDone() {
   state = 'done';
@@ -1461,6 +1613,10 @@ function openResult(o) {
   $('resTable').innerHTML = (o.rows || []).map((r) => `<div class="row${r.me ? ' me' : ''}"><span class="rk">${r.rk}</span>
     <span class="nm"><i class="dot" style="background:${r.color}"></i>${esc(r.name)}</span><span>${r.val}</span><span class="gap">${r.gap || ''}</span></div>`).join('');
   $('resTable').classList.toggle('hide', !o.rows);
+  $('resTable2').innerHTML = (o.rows2 || []).map((r) => `<div class="row${r.me ? ' me' : ''}"><span class="rk">${r.rk}</span>
+    <span class="nm"><i class="dot" style="background:${r.color}"></i>${esc(r.name)}</span><span>${r.val}</span><span class="gap">${r.gap || ''}</span></div>`).join('');
+  $('resTable2').classList.toggle('hide', !o.rows2);
+  $('resT2h').textContent = o.rows2Title || ''; $('resT2h').classList.toggle('hide', !o.rows2);
   $('resMain').textContent = o.main[0]; $('resMain').onclick = () => { showOnly(null); o.main[1](); };
   $('resAlt').classList.toggle('hide', !o.alt);
   if (o.alt) { $('resAlt').textContent = o.alt[0]; $('resAlt').onclick = () => { showOnly(null); o.alt[1](); }; }
@@ -1522,6 +1678,8 @@ function restoreSolo() {
 }
 function pauseGame() { if (state !== 'race') return; state = 'paused'; showOnly('pause'); mus('pause', true); }
 function goHome() {
+  if (podium.on) { podium.stop(); $('podium').classList.add('hide'); }
+  if (season) season.on = false;
   state = 'home'; mode = 'tt'; cars = [me]; placeCar(me, 8, 0, true); ghost = null;
   $('hud').classList.add('hide'); $('pedals').classList.add('hide'); $('lights').classList.add('hide');
   for (const a of aiMeshes) a.visible = false; ghostMesh.visible = false;
@@ -1596,7 +1754,8 @@ optWx.onchange = () => { wxRandom = optWx.checked; store.set('hr-wxrand', wxRand
 carLabel();
 
 $('ttBtn').onclick = async () => { unlockAudio(); await askSensors(); startTT(); };
-$('realBtn').onclick = async () => { unlockAudio(); await askSensors(); startQuali(); };
+$('realBtn').onclick = async () => { unlockAudio(); await askSensors(); if (season) season.on = false; startQuali(); };
+$('seasonBtn').onclick = async () => { unlockAudio(); await askSensors(); seasonHome(); };
 $('boardBtn').onclick = openBoard;
 $('boardClose').onclick = () => showOnly('home');
 for (const b of $('diffSeg').querySelectorAll('button')) b.onclick = () => { diff = +b.dataset.d; store.set('hr-diff', diff); refreshHome(); };
@@ -1658,8 +1817,8 @@ function onMyEvent(ev) {
   // 최고 랩이면 유령 저장
   if (mode !== 'race' || true) {
     if (bestLap == null || lt < bestLap) {
-      bestLap = lt; store.set('hr-bestlap', lt); newBestThisRun = true;
-      if (rec.length > 30) store.set('hr-ghost', { t: lt, p: rec.slice() });
+      bestLap = lt; store.set('hr-bestlap' + TRACK_ID, lt); newBestThisRun = true;
+      if (rec.length > 30) store.set('hr-ghost' + TRACK_ID, { t: lt, p: rec.slice() });
     }
   }
   rec = [];
@@ -1960,7 +2119,7 @@ function partyFrame(dt) {
   // 남는 칸에는 위에서 본 화면
   const spare = humans.length > 0 && rects.length > humans.length ? rects[humans.length] : null;
   if (spare) {
-    const r = spare, y = H - r.y - r.h; topCam.aspect = r.w / r.h; topCam.position.set(CX, 520, CZ + 40); topCam.lookAt(CX, 0, CZ); topCam.updateProjectionMatrix();
+    const r = spare, y = H - r.y - r.h; topCam.aspect = r.w / r.h; topCam.position.set(CX, 700, CZ + 50); topCam.lookAt(CX, 0, CZ); topCam.updateProjectionMatrix();
     renderer.setViewport(r.x, y, r.w, r.h); renderer.setScissor(r.x, y, r.w, r.h); renderer.render(scene, topCam);
   }
   renderer.setScissorTest(false); renderer.setViewport(0, 0, W, H);
@@ -2033,6 +2192,12 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   const { gas: gasOn, brake: brakeOn } = step(dt);
+  if (podium.on) {
+    podium.frame(dt);
+    scene.userData.sky.position.copy(rig.position); stars.position.copy(rig.position);
+    rainStep(dt); rainAt(rig.position.x, rig.position.z); crowdStep(dt, []);
+    renderer.render(scene, camera); return;
+  }
   if (mode === 'party') { partyFrame(dt); return; }
 
   // 내 차 시점 (차 안 / 차 밖)
