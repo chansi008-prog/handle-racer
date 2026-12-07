@@ -76,6 +76,49 @@
             ".validate": "newData.hasChildren(['n','s','r','at']) && newData.child('n').isString() && newData.child('n').val().length >= 1 && newData.child('n').val().length <= 12 && newData.child('s').isNumber() && newData.child('s').val() >= 0 && newData.child('s').val() <= 30000 && (!data.exists() || newData.child('s').val() >= data.child('s').val()) && newData.child('r').isNumber() && newData.child('r').val() >= 0 && newData.child('r').val() <= 100 && newData.child('at').val() === now"
           }
         }
+      },
+      "ra": {
+        ".read": "auth != null && query.orderByChild === 's' && query.limitToLast <= 100",
+        ".indexOn": [
+          "s"
+        ],
+        "$id": {
+          ".write": "auth != null && !data.exists()",
+          ".validate": "newData.hasChildren(['n','s','r','at','u']) && newData.child('u').val() === auth.uid && newData.child('n').isString() && newData.child('n').val().length >= 1 && newData.child('n').val().length <= 12 && newData.child('s').isNumber() && newData.child('s').val() >= 0 && newData.child('s').val() <= 30000 && newData.child('r').isNumber() && newData.child('r').val() >= 0 && newData.child('r').val() <= 100 && newData.child('at').val() === now && newData.parent().parent().child('last').child(auth.uid).val() === now"
+        }
+      },
+      "rw": {
+        "$k": {
+          ".read": "auth != null && query.orderByChild === 's' && query.limitToLast <= 100",
+          ".indexOn": [
+            "s"
+          ],
+          ".validate": "$k.matches(/^20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/)",
+          "$id": {
+            ".write": "auth != null && !data.exists()",
+            ".validate": "newData.hasChildren(['n','s','r','at','u']) && newData.child('u').val() === auth.uid && newData.child('n').isString() && newData.child('n').val().length >= 1 && newData.child('n').val().length <= 12 && newData.child('s').isNumber() && newData.child('s').val() >= 0 && newData.child('s').val() <= 30000 && newData.child('r').isNumber() && newData.child('r').val() >= 0 && newData.child('r').val() <= 100 && newData.child('at').val() === now && newData.parent().parent().parent().child('last').child(auth.uid).val() === now"
+          }
+        }
+      },
+      "rd": {
+        "$k": {
+          ".read": "auth != null && query.orderByChild === 's' && query.limitToLast <= 100",
+          ".indexOn": [
+            "s"
+          ],
+          ".validate": "$k.matches(/^20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/)",
+          "$id": {
+            ".write": "auth != null && !data.exists()",
+            ".validate": "newData.hasChildren(['n','s','r','at','u']) && newData.child('u').val() === auth.uid && newData.child('n').isString() && newData.child('n').val().length >= 1 && newData.child('n').val().length <= 12 && newData.child('s').isNumber() && newData.child('s').val() >= 0 && newData.child('s').val() <= 30000 && newData.child('r').isNumber() && newData.child('r').val() >= 0 && newData.child('r').val() <= 100 && newData.child('at').val() === now && newData.parent().parent().parent().child('last').child(auth.uid).val() === now"
+          }
+        }
+      },
+      "last": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "newData.val() === now && (!data.exists() || data.val() < now - 30000)"
+        }
       }
     },
     "hr": {
