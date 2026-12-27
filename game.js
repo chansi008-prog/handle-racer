@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-const VERSION = '3.6'; // 바꿀 때마다 올리기 (index.html, controller.html, controller.js도 같이)
+const VERSION = '3.7'; // 바꿀 때마다 올리기 (index.html, controller.html, controller.js도 같이)
 // 새 버전이 올라왔는데 폰·태블릿이 예전 파일을 기억하고 있으면 한 번 새로 받아온다
 fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then((j) => {
   if (!j?.v || j.v === VERSION) return;
@@ -76,7 +76,18 @@ const TRACKS = [
     ctrl: [[0, 0], [0, -300], [30, -380], [120, -400], [200, -360], [260, -380], [420, -380], [520, -330], [540, -240], [470, -190], [470, -110],
       [560, -60], [580, 40], [520, 110], [420, 110], [340, 60], [260, 110], [220, 190], [140, 230], [40, 220], [0, 150]],
   },
+  { // 설원 그랑프리: 크게 휘는 코너가 이어지는 눈밭 길, 통나무 마을과 케이블카
+    id: 7, name: '설원', tk: 0.95, snow: true,
+    ctrl: [[0, 0], [0, -240], [-30, -340], [20, -430], [130, -450], [230, -400], [330, -430], [430, -400], [470, -300], [420, -220], [450, -130],
+      [400, -50], [430, 40], [380, 120], [280, 130], [240, 50], [170, 10], [120, 80], [130, 180], [70, 240], [10, 170]],
+  },
+  { // 화산 그랑프리: 가운데 화산을 끼고 도는 꼬불꼬불한 길, 용암 강과 횃불
+    id: 8, name: '화산', tk: 0.95, volcano: true,
+    ctrl: [[0, 0], [0, -200], [40, -280], [120, -290], [150, -360], [90, -430], [140, -500], [250, -490], [330, -430], [420, -460], [500, -400],
+      [490, -300], [430, -250], [470, -170], [540, -110], [510, -20], [420, 0], [400, 90], [320, 150], [200, 130], [130, 190], [40, 190], [0, 110]],
+  },
 ];
+const CAR_COL2 = ['#e8402a', '#1f8fff', '#ffcc00', '#22b35a', '#8a4fd8', '#ff7ac8'];
 // 바닷가 선 (이 x보다 서쪽은 바다)
 const coastX = (z) => -31 + 6 * Math.sin(z / 90) + 3 * Math.sin(z / 31);
 const trackIdx = TRACKS[store.get('hr-track', 0)] ? store.get('hr-track', 0) : 0;
@@ -106,7 +117,7 @@ const scene = new THREE.Scene();
 const HORIZON = new THREE.Color('#cfe6fb');
 scene.background = HORIZON;
 scene.fog = new THREE.Fog(HORIZON, 260, 1700);
-const hemi = new THREE.HemisphereLight('#dff0ff', '#4a6a2a', 1.15); scene.add(hemi);
+const hemi = new THREE.HemisphereLight('#dff0ff', TRK.snow ? '#aebfd2' : TRK.volcano ? '#5a3a2e' : '#4a6a2a', 1.15); scene.add(hemi);
 const sun = new THREE.DirectionalLight('#fff6e0', 1.6); sun.position.set(-300, 500, 200); scene.add(sun);
 
 function canvasTex(w, h, draw, repeat) {
@@ -147,7 +158,7 @@ let CX = TRK.cx, CZ = TRK.cz;
 if (CX == null) { let a = Infinity, b = -Infinity, c = Infinity, d = -Infinity; for (const p of P) { a = Math.min(a, p.x); b = Math.max(b, p.x); c = Math.min(c, p.z); d = Math.max(d, p.z); } CX = (a + b) / 2; CZ = (c + d) / 2; }
 {
   const tex = canvasTex(256, 256, (g, w, h) => {
-    noise(g, w, h, TRK.city ? '#868a90' : TRK.desert ? '#dcb97f' : TRK.autumn ? '#7d843c' : '#5f9e3a', TRK.desert ? 0.12 : 0.22, 5000);
+    noise(g, w, h, TRK.city ? '#868a90' : TRK.desert ? '#dcb97f' : TRK.autumn ? '#7d843c' : TRK.snow ? '#eaf1f8' : TRK.volcano ? '#453c3a' : '#5f9e3a', TRK.desert ? 0.12 : TRK.snow ? 0.05 : 0.22, 5000);
     if (TRK.autumn) for (let i = 0; i < 900; i++) { g.fillStyle = ['#c0392b', '#e67e22', '#f1c40f', '#8e3b1a'][i % 4]; g.fillRect(Math.random() * w, Math.random() * h, 3, 2); }
     if (TRK.desert) for (let i = 0; i < 40; i++) { g.strokeStyle = 'rgba(160,110,50,.18)'; g.lineWidth = 2; const y = Math.random() * h; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(w / 3, y - 8, (2 * w) / 3, y + 8, w, y); g.stroke(); }
   }, true);
@@ -187,7 +198,7 @@ function ribbon(a, b, y, vLen, mat) {
   ribbon(-HALF - CURB, -HALF, 0.04, 3, cm);
   ribbon(HALF, HALF + CURB, 0.04, 3, cm);
   // 갓길 흙
-  const dirt = new THREE.MeshLambertMaterial({ color: TRK.city ? '#b9bcc2' : TRK.desert ? '#c9a46a' : TRK.autumn ? '#a0582a' : '#8f8a6a' });
+  const dirt = new THREE.MeshLambertMaterial({ color: TRK.city ? '#b9bcc2' : TRK.desert ? '#c9a46a' : TRK.autumn ? '#a0582a' : TRK.snow ? '#c3d2e2' : TRK.volcano ? '#6a5148' : '#8f8a6a' });
   ribbon(-HALF - CURB - 3, -HALF - CURB, 0.02, 10, dirt);
   ribbon(HALF + CURB, HALF + CURB + 3, 0.02, 10, dirt);
 }
@@ -202,7 +213,7 @@ function distToTrack(x, z, step = 6) {
 if (!TRK.city) {
   const every = Math.round(25 / SEG);
   const count = Math.floor(N / every) * 2;
-  const post = new THREE.InstancedMesh(new THREE.BoxGeometry(0.18, 1.1, 0.18), new THREE.MeshLambertMaterial({ color: '#f4f4f4' }), count);
+  const post = new THREE.InstancedMesh(new THREE.BoxGeometry(0.18, 1.1, 0.18), new THREE.MeshLambertMaterial({ color: TRK.snow ? '#1f5fbf' : '#f4f4f4' }), count);
   const cap = new THREE.InstancedMesh(new THREE.BoxGeometry(0.2, 0.25, 0.2), new THREE.MeshLambertMaterial({ color: '#e23b2e' }), count);
   const m = new THREE.Matrix4(); let k = 0;
   for (let i = 0; i < N; i += every) for (const s of [-1, 1]) {
@@ -215,7 +226,7 @@ if (!TRK.city) {
 }
 
 // 나무 (단풍 트랙은 둥근 단풍나무)
-if (!TRK.city && !TRK.desert) {
+if (!TRK.city && !TRK.desert && !TRK.volcano) {
   const COUNT = TRK.autumn ? 1300 : 1000;
   const leaf = new THREE.InstancedMesh(TRK.autumn ? new THREE.IcosahedronGeometry(3.3, 1) : new THREE.ConeGeometry(2.4, 7, 7), new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: !!TRK.autumn }), COUNT);
   const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.3, 0.4, 2, 6), new THREE.MeshLambertMaterial({ color: '#6b4a2b' }), COUNT);
@@ -233,6 +244,10 @@ if (!TRK.city && !TRK.desert) {
     p.set(x, sc, z); m.compose(p, q, s); trunk.setMatrixAt(k, m); k++;
   }
   leaf.count = trunk.count = k; scene.add(leaf, trunk); scene.userData.trees = [leaf, trunk];
+  if (TRK.snow) { // 나무 위에 쌓인 눈
+    const cap = new THREE.InstancedMesh(new THREE.ConeGeometry(1.95, 5, 7).translate(0, 1.25, 0), new THREE.MeshLambertMaterial({ color: '#ffffff' }), k);
+    for (let i = 0; i < k; i++) { leaf.getMatrixAt(i, m); cap.setMatrixAt(i, m); } scene.add(cap); scene.userData.trees.push(cap);
+  }
 }
 
 // 먼 산과 구름
@@ -244,7 +259,7 @@ if (!TRK.city && !TRK.desert) {
     const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, w * (0.6 + Math.random() * 0.8)), mat);
     b.position.set(CX + Math.cos(a) * r, h / 2, CZ + Math.sin(a) * r); b.rotation.y = Math.random() * 3; scene.add(b);
   }
-  else if (!TRK.desert) for (let i = 0; i < 22; i++) {
+  else if (!TRK.desert && !TRK.snow) for (let i = 0; i < 22; i++) {
     const a = (i / 22) * Math.PI * 2 + Math.random() * 0.2, r = 1250 + Math.random() * 250;
     if (TRK.coast && CX + Math.cos(a) * r < coastX(CZ + Math.sin(a) * r) + 200) continue;
     const h = 140 + Math.random() * 200, w = 220 + Math.random() * 200;
@@ -691,6 +706,227 @@ if (TRK.desert) {
   }
 }
 
+// 새 트랙들이 같이 쓰는 도우미
+function widestSpot(margin = 0) { // 트랙 안쪽에서 길과 가장 먼 빈 땅
+  let b = [CX, CZ], bd = 0;
+  for (let gx = -14; gx <= 14; gx++) for (let gz = -14; gz <= 14; gz++) {
+    const x = CX + gx * 14, z = CZ + gz * 14, d = distToTrack(x, z, 6);
+    if (d > bd) { bd = d; b = [x, z]; }
+  }
+  return [b[0], b[1], bd - margin];
+}
+function clearTrees(x, z, r) {
+  const m = new THREE.Matrix4(), v = new THREE.Vector3();
+  for (const im of scene.userData.trees || []) for (let i = 0; i < im.count; i++) {
+    im.getMatrixAt(i, m); v.setFromMatrixPosition(m);
+    if (Math.hypot(v.x - x, v.z - z) < r) { m.makeScale(0, 0, 0); im.setMatrixAt(i, m); }
+  }
+}
+// 카메라 둘레에 떠다니는 알갱이 (눈, 불티). 세상에 고정되어 달리면 스쳐 지나간다
+function drift({ n, box, top, size, color, opacity, vy, sway, add }) {
+  const pos = new Float32Array(n * 3), ph = new Float32Array(n);
+  for (let i = 0; i < n; i++) { pos[i * 3] = (Math.random() - 0.5) * box; pos[i * 3 + 1] = Math.random() * top; pos[i * 3 + 2] = (Math.random() - 0.5) * box; ph[i] = Math.random() * 6.28; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const dot = canvasTex(32, 32, (c) => { const gr = c.createRadialGradient(16, 16, 1, 16, 16, 15); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.5, 'rgba(255,255,255,.8)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(0, 0, 32, 32); });
+  const pts = new THREE.Points(g, new THREE.PointsMaterial({ map: dot, color, size, transparent: true, opacity, depthWrite: false, fog: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending }));
+  pts.frustumCulled = false; scene.add(pts);
+  let t = 0; const H = box / 2;
+  TICK.push((dt) => {
+    t += dt; const cx = rig.position.x, cz = rig.position.z, k = g.drawRange.count === Infinity ? n : Math.min(n, g.drawRange.count);
+    for (let i = 0; i < k; i++) {
+      const o = i * 3; let x = pos[o] + Math.sin(t * 0.9 + ph[i]) * sway * dt, y = pos[o + 1] + vy * (0.7 + (i % 7) * 0.1) * dt, z = pos[o + 2] + Math.cos(t * 0.7 + ph[i]) * sway * dt;
+      if (y < 0) y += top; else if (y > top) y -= top;
+      while (x - cx > H) x -= box; while (x - cx < -H) x += box;
+      while (z - cz > H) z -= box; while (z - cz < -H) z += box;
+      pos[o] = x; pos[o + 1] = y; pos[o + 2] = z;
+    }
+    g.attributes.position.needsUpdate = true;
+  });
+  return pts;
+}
+
+// 설원 트랙: 눈 쌓인 나무와 산, 통나무 마을, 얼음 호수, 케이블카, 큰 눈사람, 내리는 눈, 밤에는 오로라
+if (TRK.snow) {
+  const snowM = new THREE.MeshLambertMaterial({ color: '#ffffff' });
+  { // 눈 덮인 바위산 (아래는 바위, 위는 눈)
+    const parts = [], rock = new THREE.Color('#7f93a8'), sn = new THREE.Color('#ffffff'), c0 = new THREE.Color();
+    for (let i = 0; i < 26; i++) {
+      const a = (i / 26) * Math.PI * 2 + Math.random() * 0.15, r = 820 + Math.random() * 330, h = 170 + Math.random() * 190, w = 150 + Math.random() * 130;
+      const g = new THREE.ConeGeometry(w, h, 9, 7).toNonIndexed(), p = g.attributes.position, col = new Float32Array(p.count * 3), sd = Math.random() * 9;
+      for (let k = 0; k < p.count; k++) { // 같은 자리 꼭짓점은 같은 만큼 흔들어 틈이 없게
+        const x = p.getX(k), y = p.getY(k), z = p.getZ(k), n = Math.sin(x * 0.07 + sd) * Math.cos(z * 0.08 - sd) + 0.5 * Math.sin(y * 0.09 + x * 0.05);
+        if (y < h / 2 - 1) p.setXYZ(k, x * (1 + n * 0.16), y + n * 7, z * (1 + n * 0.16));
+      }
+      for (let k = 0; k < p.count; k += 3) {
+        const y = (p.getY(k) + p.getY(k + 1) + p.getY(k + 2)) / 3 / h + 0.5;
+        c0.copy(y > 0.42 + Math.random() * 0.16 ? sn : rock); for (let j = 0; j < 3; j++) c0.toArray(col, (k + j) * 3);
+      }
+      g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.translate(CX + Math.cos(a) * r, h / 2 - 12, CZ + Math.sin(a) * r); parts.push(g);
+    }
+    scene.add(new THREE.Mesh(mergeGeometries(parts), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })));
+  }
+  const [vx, vz] = widestSpot();
+  const roofG = (w, d, h) => { // 박공지붕
+    const s = new THREE.Shape([new THREE.Vector2(-w / 2, 0), new THREE.Vector2(w / 2, 0), new THREE.Vector2(0, h)]);
+    const g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }); g.translate(0, 0, -d / 2); return g;
+  };
+  { // 통나무 마을
+    const wood = new THREE.MeshLambertMaterial({ color: '#8a5a34' }), winM = new THREE.MeshLambertMaterial({ color: '#ffd88a', emissive: '#ffb347', emissiveIntensity: 0 });
+    scene.userData.winMat = winM; clearTrees(vx, vz, 78);
+    const W = [], R_ = [], G = [];
+    for (let i = 0; i < 13; i++) {
+      const a = i * 2.4, r = 16 + i * 4.2, w = 9 + (i % 3) * 2, d = 11 + (i % 4) * 2, h = 4.5 + (i % 2) * 2, ry = a + 0.4;
+      const put = (g, list) => { g.rotateY(ry); g.translate(vx + Math.cos(a) * r, 0, vz + Math.sin(a) * r); list.push(g); };
+      put(new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0), W);
+      put(roofG(w + 2.4, d + 2, w * 0.62).translate(0, h - 0.2, 0), R_);
+      put(new THREE.BoxGeometry(1.1, 4, 1.1).translate(w * 0.25, h + w * 0.42, d * 0.2), W);
+      for (const s of [-1, 1]) { put(new THREE.BoxGeometry(w * 0.55, h * 0.36, 0.1).translate(0, h * 0.55, s * (d / 2 + 0.04)), G); put(new THREE.BoxGeometry(0.1, h * 0.36, d * 0.5).translate(s * (w / 2 + 0.04), h * 0.55, 0), G); }
+    }
+    scene.add(new THREE.Mesh(mergeGeometries(W), wood), new THREE.Mesh(mergeGeometries(R_), snowM), new THREE.Mesh(mergeGeometries(G), winM));
+  }
+  { // 얼음 호수 + 스케이트 타는 사람들
+    let lx = vx, lz = vz, bs = -1;
+    for (let a = 0; a < 6.28; a += 0.2) { const x = vx + Math.cos(a) * 112, z = vz + Math.sin(a) * 112, d = distToTrack(x, z, 6); if (d > bs) { bs = d; lx = x; lz = z; } }
+    const r = Math.max(14, Math.min(34, bs - 18)); clearTrees(lx, lz, r + 6);
+    const ice = canvasTex(256, 256, (c, w, h) => { noise(c, w, h, '#bfe3f2', 0.12, 1500); c.strokeStyle = 'rgba(255,255,255,.7)'; for (let i = 0; i < 40; i++) { c.lineWidth = 0.6 + Math.random(); c.beginPath(); c.arc(Math.random() * w, Math.random() * h, 20 + Math.random() * 90, Math.random() * 6, Math.random() * 6 + 1); c.stroke(); } });
+    const lake = new THREE.Mesh(new THREE.CircleGeometry(r, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: ice, roughness: 0.12, metalness: 0.1 })); lake.position.set(lx, 0.07, lz); scene.add(lake);
+    const bank = new THREE.Mesh(new THREE.TorusGeometry(r + 0.6, 1.1, 6, 40).rotateX(Math.PI / 2).scale(1, 0.6, 1), snowM); bank.position.set(lx, 0, lz); scene.add(bank);
+    const SN = 12, body = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.42, 1, 3, 8), new THREE.MeshLambertMaterial({ color: '#fff' }), SN), head = new THREE.InstancedMesh(new THREE.SphereGeometry(0.3, 8, 6), new THREE.MeshLambertMaterial({ color: '#f1c7a0' }), SN);
+    const col = new THREE.Color(), m = new THREE.Matrix4(); for (let i = 0; i < SN; i++) body.setColorAt(i, col.set(CAR_COL2[i % CAR_COL2.length]));
+    body.frustumCulled = head.frustumCulled = false; scene.add(body, head);
+    let t = 0; TICK.push((dt) => { t += dt; for (let i = 0; i < SN; i++) { const q = r * (0.3 + 0.55 * ((i * 0.37) % 1)), a = t * (0.25 + (i % 4) * 0.07) * (i % 5 ? 1 : -1) + i, x = lx + Math.cos(a) * q, z = lz + Math.sin(a) * q; m.makeTranslation(x, 1.05, z); body.setMatrixAt(i, m); m.makeTranslation(x, 2.15, z); head.setMatrixAt(i, m); } body.instanceMatrix.needsUpdate = head.instanceMatrix.needsUpdate = true; });
+  }
+  { // 케이블카: 마을 → 길 위를 지나 → 눈 언덕 꼭대기
+    let bx = 0, bz = 0, bs = -1; const D = 470;
+    for (let a = 0; a < 6.28; a += 0.1) { const x = vx + Math.cos(a) * D, z = vz + Math.sin(a) * D, d = distToTrack(x, z, 6); if (d > bs) { bs = d; bx = x; bz = z; } }
+    const topY = 92, hr = Math.min(150, bs - 32), hill = new THREE.Mesh(new THREE.ConeGeometry(hr, topY, 14, 1), new THREE.MeshLambertMaterial({ color: '#f4f8fc', flatShading: true })); hill.position.set(bx, topY / 2 - 1, bz); scene.add(hill); clearTrees(bx, bz, hr);
+    const A = new THREE.Vector3(vx, 12, vz), B = new THREE.Vector3(bx, topY + 9, bz), dir = B.clone().sub(A), len = dir.length(), side = new THREE.Vector3(-dir.z, 0, dir.x).normalize().multiplyScalar(2.6);
+    const steel = new THREE.MeshLambertMaterial({ color: '#4d5a68' }), yaw = Math.atan2(dir.x, dir.z);
+    for (const s of [-1, 1]) scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([A.clone().addScaledVector(side, s), B.clone().addScaledVector(side, s)]), new THREE.LineBasicMaterial({ color: '#26303a' })));
+    for (const f of [0, 0.18, 0.34, 0.5, 0.66, 0.82, 1]) {
+      const p = A.clone().addScaledVector(dir, f); if (f > 0 && f < 1 && distToTrack(p.x, p.z, 4) < 17) continue;
+      const gy = f > 0.5 ? Math.max(0, topY * (1 - Math.hypot(p.x - bx, p.z - bz) / hr)) : 0, h = p.y - gy;
+      const po = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.8, h, 8), steel); po.position.set(p.x, gy + h / 2, p.z); const arm = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.5, 0.7), steel); arm.position.copy(p); arm.rotation.y = yaw; scene.add(po, arm);
+    }
+    const GN = 14, cab = new THREE.InstancedMesh(new THREE.BoxGeometry(2.2, 2.3, 2.6).translate(0, -3, 0), new THREE.MeshLambertMaterial({ color: '#fff' }), GN), glass = new THREE.InstancedMesh(new THREE.BoxGeometry(2.3, 0.95, 2.7).translate(0, -2.7, 0), new THREE.MeshStandardMaterial({ color: '#1d2a38', roughness: 0.2 }), GN), rod = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.07, 0.07, 1.9, 5).translate(0, -0.95, 0), steel, GN);
+    const col = new THREE.Color(), m = new THREE.Matrix4(), q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
+    for (let i = 0; i < GN; i++) cab.setColorAt(i, col.set(['#e8402a', '#ffcc00', '#1f8fff'][i % 3]));
+    for (const im of [cab, glass, rod]) { im.frustumCulled = false; scene.add(im); }
+    let t = 0; TICK.push((dt) => { t = (t + (dt * 7) / len) % 2; for (let i = 0; i < GN; i++) { const u = (t + (i * 2) / GN) % 2, up = u < 1; v.copy(A).addScaledVector(dir, up ? u : 2 - u).addScaledVector(side, up ? 1 : -1); m.compose(v, q, one); cab.setMatrixAt(i, m); glass.setMatrixAt(i, m); rod.setMatrixAt(i, m); } for (const im of [cab, glass, rod]) im.instanceMatrix.needsUpdate = true; });
+  }
+  { // 큰 눈사람 (출발 직선 오른쪽)
+    let i = 0; while (P[i].z > -95) i++;
+    const g = new THREE.Group(), o = 27; g.position.set(P[i].x + R[i].x * o, 0, P[i].z + R[i].z * o); g.rotation.y = Math.atan2(-R[i].x - T[i].x * 1.2, -R[i].z - T[i].z * 1.2); clearTrees(g.position.x, g.position.z, 13);
+    const add = (geo, c, x, y, z) => { const me_ = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: c })); me_.position.set(x, y, z); g.add(me_); return me_; };
+    add(new THREE.SphereGeometry(5.4, 24, 16), '#ffffff', 0, 4.4, 0); add(new THREE.SphereGeometry(3.9, 24, 16), '#ffffff', 0, 11.4, 0); add(new THREE.SphereGeometry(2.8, 24, 16), '#ffffff', 0, 16.8, 0);
+    add(new THREE.ConeGeometry(0.5, 3, 10).rotateX(Math.PI / 2), '#ff8a1f', 0, 16.7, 3.9);
+    for (const s of [-1, 1]) { add(new THREE.SphereGeometry(0.36, 10, 8), '#1b1f26', s * 1, 17.6, 2.5); const ar = add(new THREE.CylinderGeometry(0.16, 0.24, 7, 6), '#6b4a2b', s * 5.8, 13, 0); ar.rotation.z = -s * 1.05; }
+    for (const y of [9.8, 11.4, 13]) add(new THREE.SphereGeometry(0.34, 8, 6), '#1b1f26', 0, y, Math.sqrt(Math.max(0, 15.2 - (y - 11.4) ** 2)) + 0.05);
+    add(new THREE.TorusGeometry(2.7, 0.65, 8, 24).rotateX(Math.PI / 2), '#e8402a', 0, 14.5, 0); add(new THREE.BoxGeometry(1.2, 4.6, 0.5), '#e8402a', 1.7, 12.2, 3.6);
+    add(new THREE.CylinderGeometry(3, 3, 0.4, 20), '#1b1f26', 0, 19, 0); add(new THREE.CylinderGeometry(1.9, 2.1, 3, 20), '#1b1f26', 0, 20.6, 0); add(new THREE.CylinderGeometry(2.13, 2.13, 0.6, 20), '#e8402a', 0, 19.6, 0);
+    scene.add(g);
+  }
+  // 늘 조금씩 내리는 눈 (함박눈 날씨에는 훨씬 많이)
+  const fl = drift({ n: 2600, box: 90, top: 26, size: 0.2, color: '#ffffff', opacity: 0.95, vy: -2.6, sway: 1.6 }); fl.geometry.setDrawRange(0, 420); scene.userData.flakes = fl;
+  { // 오로라 (밤에만)
+    const g = new THREE.PlaneGeometry(1700, 300, 90, 1), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getX(i) * 0.008) * 90 + Math.sin(p.getX(i) * 0.021) * 30);
+    const mt = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+      fragmentShader: 'uniform float t; varying vec2 vUv; void main(){ float x=vUv.x*40.0; float r=0.55+0.25*sin(x*1.3+t*0.6)+0.2*sin(x*3.1-t*0.9); float a=pow(1.0-vUv.y,1.6)*smoothstep(0.0,0.12,vUv.y)*r*smoothstep(0.0,0.15,vUv.x)*smoothstep(1.0,0.85,vUv.x); vec3 c=mix(vec3(0.15,1.0,0.55),vec3(0.55,0.3,1.0),vUv.y+0.15*sin(x*0.4+t*0.3)); gl_FragColor=vec4(c,a*0.75); }' });
+    const au = new THREE.Mesh(g, mt); au.position.set(CX, 480, CZ - 1050); au.visible = false; au.frustumCulled = false; scene.add(au); scene.userData.aurora = au; TICK.push((dt) => { mt.uniforms.t.value += dt; });
+  }
+}
+
+// 화산 트랙: 가운데 큰 화산(흘러내리는 용암·연기), 용암 강, 검은 바위 기둥, 출발 직선 횃불, 떠오르는 불티
+if (TRK.volcano) {
+  const lavaTex = canvasTex(256, 256, (c, w, h) => { // 식어 가는 검은 껍질 사이로 비치는 용암
+    c.fillStyle = '#ff6a10'; c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 90; i++) { const x = Math.random() * w, y = Math.random() * h, r = 8 + Math.random() * 22; for (const dx of [-w, 0, w]) for (const dy of [-h, 0, h]) { const g = c.createRadialGradient(x + dx, y + dy, 1, x + dx, y + dy, r); g.addColorStop(0, i % 3 ? 'rgba(255,214,70,.75)' : 'rgba(190,30,5,.8)'); g.addColorStop(1, 'rgba(255,120,20,0)'); c.fillStyle = g; c.fillRect(x + dx - r, y + dy - r, r * 2, r * 2); } }
+    for (let i = 0; i < 46; i++) { const x = Math.random() * w, y = Math.random() * h, r = 4 + Math.random() * 13, n = 6 + Math.floor(Math.random() * 3), rs = Array.from({ length: n }, () => r * (0.6 + Math.random() * 0.6)); c.fillStyle = `rgba(52,22,16,${0.55 + Math.random() * 0.35})`; for (const dx of [-w, 0, w]) for (const dy of [-h, 0, h]) { c.beginPath(); rs.forEach((q, k) => c.lineTo(x + dx + Math.cos((k / n) * 6.283) * q, y + dy + Math.sin((k / n) * 6.283) * q)); c.fill(); } }
+  }, true);
+  const lavaM = new THREE.MeshBasicMaterial({ map: lavaTex, side: THREE.DoubleSide }), rockM = new THREE.MeshLambertMaterial({ color: '#4a4241', flatShading: true });
+  TICK.push((dt) => { lavaTex.offset.y = (lavaTex.offset.y - dt * 0.05 + 1) % 1; });
+  const [vx, vz, vd] = widestSpot(), VR = Math.min(135, vd - 48), VH_ = VR * 1.02, CR = VR * 0.2;
+  // 화산 겉면: 위로 갈수록 가팔라지고 세로로 골이 파임. f: 0 바닥 → 1 꼭대기
+  const surf = (a, f, out = 0) => {
+    const r = CR + (VR - CR) * Math.pow(1 - f, 1.55), n = (Math.sin(a * 9 + f * 2) * 0.05 + Math.sin(a * 17 - f * 5) * 0.03) * (1 - f * 0.4), q = r * (1 + n) + out;
+    return [vx + Math.cos(a) * q, f * VH_ + (f > 0.95 ? Math.sin(a * 5) * 2.4 : 0) + out * 0.6, vz + Math.sin(a) * q];
+  };
+  {
+    const A = 96, F = 16, pos = [], col = [], idx = [], c0 = new THREE.Color(), lo = new THREE.Color('#4b403d'), hi = new THREE.Color('#6d3a2c');
+    for (let j = 0; j <= F + 2; j++) for (let i = 0; i <= A; i++) {
+      const a = (i / A) * Math.PI * 2; let p;
+      if (j <= F) p = surf(a, j / F); else { const q = CR * (j === F + 1 ? 0.8 : 0.62); p = [vx + Math.cos(a) * q, VH_ - (j - F) * 7, vz + Math.sin(a) * q]; }
+      pos.push(...p); c0.copy(lo).lerp(hi, Math.min(1, Math.pow(j / F, 1.5))).multiplyScalar(0.85 + 0.3 * Math.abs(Math.sin(i * 1.7 + j * 2.3))); col.push(c0.r, c0.g, c0.b);
+    }
+    const Q = A + 1; for (let j = 0; j < F + 2; j++) for (let i = 0; i < A; i++) { const o = j * Q + i; idx.push(o, o + Q, o + 1, o + 1, o + Q, o + Q + 1); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+    scene.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, flatShading: true })));
+    const pool = new THREE.Mesh(new THREE.CircleGeometry(CR * 0.66, 28).rotateX(-Math.PI / 2), lavaM); pool.position.set(vx, VH_ - 11, vz); scene.add(pool);
+  }
+  const strip = (pts, vLen) => { // [왼쪽점, 오른쪽점] 목록 → 용암 띠
+    const pos = [], uv = [], idx = []; let v = 0;
+    pts.forEach(([l, r], i) => { if (i) v += Math.hypot(l[0] - pts[i - 1][0][0], l[1] - pts[i - 1][0][1], l[2] - pts[i - 1][0][2]) / vLen; pos.push(...l, ...r); uv.push(0, v, Math.max(0.3, Math.hypot(l[0] - r[0], l[2] - r[2]) / vLen), v); if (i) { const o = i * 2; idx.push(o - 2, o - 1, o, o - 1, o + 1, o); } });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); scene.add(new THREE.Mesh(g, lavaM));
+  };
+  const FA = [0.3, 1.35, 2.5, 3.5, 4.4, 5.5];
+  for (const a0 of FA) { // 비탈을 타고 흐르는 용암
+    const pts = []; for (let k = 0; k <= 44; k++) { const f = 1 - k / 44, a = a0 + Math.sin(k * 0.24 + a0 * 3) * 0.07, w = (2 + (k / 44) * 5) / (CR + (VR - CR) * Math.pow(1 - f, 1.55)) / 1.6; pts.push([surf(a - w, f, 1.5), surf(a + w, f, 1.5)]); }
+    strip(pts, 26);
+  }
+  { // 화산 둘레 용암 띠
+    const pts = []; for (let k = 0; k <= 96; k++) { const a = (k / 96) * Math.PI * 2, i = VR * 0.97, o = VR + 9 + Math.sin(a * 7) * 2.5; pts.push([[vx + Math.cos(a) * i, 0.09, vz + Math.sin(a) * i], [vx + Math.cos(a) * o, 0.09, vz + Math.sin(a) * o]]); } strip(pts, 26);
+  }
+  const banks = [];
+  for (const a0 of [1.35, 3.5, 5.5]) { // 용암 강: 둘레 띠에서 바깥으로. 길과 만나는 곳은 돌로 막고 건너편에서 다시 흐름
+    let pts = []; const flush = () => { if (pts.length > 3) strip(pts, 26); pts = []; };
+    for (let d = VR + 5; d < 760; d += 7) {
+      const a = a0 + Math.sin(d * 0.012 + a0) * 0.16, x = vx + Math.cos(a) * d, z = vz + Math.sin(a) * d, w = 5 + Math.sin(d * 0.05) * 1.3;
+      if (distToTrack(x, z, 3) < HALF + CURB + 9 || Math.hypot(x - P[0].x, z - P[0].z) < 62) { flush(); continue; }
+      const nx = -Math.sin(a), nz = Math.cos(a); pts.push([[x - nx * w, 0.08, z - nz * w], [x + nx * w, 0.08, z + nz * w]]); banks.push([x - nx * (w + 0.8), z - nz * (w + 0.8)], [x + nx * (w + 0.8), z + nz * (w + 0.8)]);
+      const e = distToTrack(x, z, 3); if (e < HALF + CURB + 15) for (let j = -2; j <= 2; j++) { const b = Math.atan2(z - vz, x - vx); banks.push([x + Math.cos(b) * 3 * (pts.length > 3 ? 1 : -1) - Math.sin(b) * j * 2.4, z + Math.sin(b) * 3 * (pts.length > 3 ? 1 : -1) + Math.cos(b) * j * 2.4]); }
+    }
+    flush();
+  }
+  { // 길가 용암 웅덩이
+    const cg = [], ok = [];
+    for (let t = 0; t < 3000 && ok.length < 16; t++) {
+      const i = Math.floor(Math.random() * N), sd = Math.random() < 0.5 ? -1 : 1, r = 6 + Math.random() * 7, o = HALF + CURB + 7 + r, x = P[i].x + R[i].x * sd * o, z = P[i].z + R[i].z * sd * o;
+      if (distToTrack(x, z, 3) < o - 1.5 || Math.hypot(x - vx, z - vz) < VR + 26 || Math.hypot(x - P[0].x, z - P[0].z) < 110 || ok.some(([a, b]) => Math.hypot(a - x, b - z) < 75) || banks.some(([a, b]) => Math.hypot(a - x, b - z) < r + 6)) continue;
+      ok.push([x, z]); const g = new THREE.CircleGeometry(r, 22).rotateX(-Math.PI / 2), u = g.attributes.uv; for (let k = 0; k < u.count; k++) u.setXY(k, u.getX(k) * r / 13, u.getY(k) * r / 13);
+      cg.push(g.translate(x, 0.085, z)); for (let k = 0; k < 14; k++) { const a = (k / 14) * 6.283; banks.push([x + Math.cos(a) * (r + 0.4), z + Math.sin(a) * (r + 0.4)]); }
+    }
+    if (cg.length) scene.add(new THREE.Mesh(mergeGeometries(cg), lavaM));
+  }
+  { // 강가 돌 + 흩어진 바위 + 육각 바위 기둥 무리
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), s = new THREE.Vector3();
+    const list = banks.filter(([x, z]) => distToTrack(x, z, 4) > HALF + CURB + 4).map(([x, z]) => [x, z, 1 + Math.random() * 1.1]);
+    for (let t = 0; t < 2500 && list.length < 900; t++) { const x = CX + (Math.random() - 0.5) * 1100, z = CZ + (Math.random() - 0.5) * 1100; if (distToTrack(x, z, 6) < 17 || Math.hypot(x - vx, z - vz) < VR + 12) continue; list.push([x, z, 0.6 + Math.random() * 2.4]); }
+    const rk = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), rockM, list.length);
+    list.forEach(([x, z, r], i) => { e.set(Math.random() * 3, Math.random() * 6, 0); q.setFromEuler(e); v.set(x, r * 0.3, z); s.set(r, r * 0.75, r); m.compose(v, q, s); rk.setMatrixAt(i, m); }); scene.add(rk);
+    const CN = 900, cl = new THREE.InstancedMesh(new THREE.CylinderGeometry(1.5, 1.5, 1, 6).translate(0, 0.5, 0), new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true }), CN), col = new THREE.Color(); let k = 0;
+    for (let t = 0; t < 3000 && k < CN; t++) {
+      const x = CX + (Math.random() - 0.5) * 1000, z = CZ + (Math.random() - 0.5) * 1000, d = distToTrack(x, z, 6); if (d < 26 || d > (t % 3 ? 75 : 200) || Math.hypot(x - vx, z - vz) < VR + 30) continue;
+      const top = 7 + Math.random() * 20; q.identity();
+      for (let i = -2; i <= 2 && k < CN; i++) for (let j = -2; j <= 2 && k < CN; j++) { const r = Math.hypot(i + j * 0.5, j * 0.87); if (r > 2.1) continue; v.set(x + (i + j * 0.5) * 2.62, 0, z + j * 2.27); s.set(1, top * (1 - r * 0.24) * (0.8 + Math.random() * 0.35), 1); m.compose(v, q, s); cl.setMatrixAt(k, m); cl.setColorAt(k, col.setHSL(0.04, 0.07, 0.2 + Math.random() * 0.1)); k++; }
+    }
+    cl.count = k; scene.add(cl);
+  }
+  { // 분화구 연기 (천천히 피어오르는 덩이)
+    const SN = 30, sm = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 2), new THREE.MeshLambertMaterial({ color: '#6b6266', transparent: true, opacity: 0.62, depthWrite: false }), SN); sm.frustumCulled = false; scene.add(sm);
+    const m = new THREE.Matrix4(); let t = 0; TICK.push((dt) => { t += dt; for (let i = 0; i < SN; i++) { const u = (t * 0.03 + i / SN) % 1, r = (CR * 0.5 + u * 48) * Math.min(1, (1 - u) * 5) * Math.min(1, u * 14); m.makeScale(r, r * 0.8, r); m.setPosition(vx + Math.sin(i * 2.4) * CR * 0.4 + u * u * 150, VH_ - 4 + u * 190, vz + Math.cos(i * 1.7) * CR * 0.4 + u * 24); sm.setMatrixAt(i, m); } sm.instanceMatrix.needsUpdate = true; });
+  }
+  { // 출발 직선 횃불
+    const spots = []; for (let i = N - 60; i < N + Math.floor(N * 0.085); i += 17) { const j = i % N; if (Math.abs(P[j].z) < 33 || Math.abs(P[j].x) > 25) continue; for (const sd of [-1, 1]) spots.push([P[j].x + R[j].x * sd * (HALF + CURB + 6), P[j].z + R[j].z * sd * (HALF + CURB + 6)]); }
+    const n = spots.length, po = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.35, 0.6, 5, 6).translate(0, 2.5, 0), rockM, n), bo = new THREE.InstancedMesh(new THREE.CylinderGeometry(1.1, 0.5, 0.9, 8).translate(0, 5.3, 0), rockM, n);
+    const f1 = new THREE.InstancedMesh(new THREE.ConeGeometry(0.85, 2.7, 8).translate(0, 1.35, 0), new THREE.MeshBasicMaterial({ color: '#ff7a1a' }), n), f2 = new THREE.InstancedMesh(new THREE.ConeGeometry(0.45, 1.7, 8).translate(0, 0.85, 0), new THREE.MeshBasicMaterial({ color: '#ffe27a', depthTest: true }), n);
+    const m = new THREE.Matrix4(); spots.forEach(([x, z], i) => { m.makeTranslation(x, 0, z); po.setMatrixAt(i, m); bo.setMatrixAt(i, m); }); f1.frustumCulled = f2.frustumCulled = false; scene.add(po, bo, f1, f2);
+    let t = 0; TICK.push((dt) => { t += dt; spots.forEach(([x, z], i) => { const k = 0.9 + 0.2 * Math.sin(t * 13 + i * 2) + 0.12 * Math.sin(t * 23 + i); m.makeScale(1, k, 1); m.setPosition(x, 5.6, z); f1.setMatrixAt(i, m); m.makeScale(1.25, k * 1.25, 1.25); m.setPosition(x, 5.62, z); f2.setMatrixAt(i, m); }); f1.instanceMatrix.needsUpdate = f2.instanceMatrix.needsUpdate = true; });
+  }
+  drift({ n: 260, box: 80, top: 20, size: 0.12, color: '#ff8a2a', opacity: 0.95, vy: 1.7, sway: 2, add: true }); // 떠오르는 불티
+}
+
 // 출발선 게이트
 {
   const g = new THREE.Group();
@@ -713,7 +949,7 @@ if (TRK.desert) {
 }
 
 // 길가 건물/관중석 몇 개 (지나가는 느낌)
-if (!TRK.city && !TRK.coast && !TRK.desert && !TRK.autumn) {
+if (!TRK.city && !TRK.coast && !TRK.desert && !TRK.autumn && !TRK.snow && !TRK.volcano) {
   const cols = ['#e8e2d0', '#d0dbe8', '#f0c9a0', '#c8e0c0', '#e8c8d8'];
   for (let i = 0; i < 26; i++) {
     const k = Math.floor(Math.random() * N); const s = Math.random() < 0.5 ? -1 : 1;
@@ -1357,6 +1593,14 @@ const WX = [
   { name: '🌇 노을', top: '#34478a', bot: '#ff9858', fog: [220, 1500], hemi: 0.8, sun: 1.5, sunC: '#ffa060', mt: '#7a5a78', cloud: '#c06a50', sunPos: [-900, 110, 300] },
   { name: '🌙 밤', top: '#040814', bot: '#18213b', fog: [70, 650], hemi: 0.25, sun: 0.2, sunC: '#9fb4ff', mt: '#1a2236', cloud: '#141a28', night: true, road: '#9aa0aa' },
 ];
+if (TRK.snow) { // 설원: 비 대신 함박눈, 하늘은 더 맑고 차갑게
+  Object.assign(WX[0], { bot: '#dcebf9', mt: '#9db4c9' }); Object.assign(WX[1], { bot: '#d3dbe4' });
+  Object.assign(WX[2], { name: '🌨️ 함박눈', top: '#8d9bab', bot: '#cdd7e1', fog: [50, 420], hemi: 1.0, rain: false, snow: true, road: '#c4ccd6' });
+  Object.assign(WX[5], { hemi: 0.4 });
+}
+if (TRK.volcano) { // 화산: 붉은 기운이 도는 뿌연 하늘
+  Object.assign(WX[0], { name: '🌋 맑음', top: '#4c5f86', bot: '#e0ab8c', mt: '#7a6262', cloud: '#a08a84' }); Object.assign(WX[1], { top: '#5b5254', bot: '#a8948c', mt: '#6a5a58' });
+}
 let wx = 0, wGrip = 1, wxRandom = store.get('hr-wxrand', true);
 const headL = new THREE.SpotLight('#fff3d0', 0, 160, 0.55, 0.6, 1);
 headL.position.set(0, 0.9, -3.6); rig.add(headL); rig.add(headL.target); headL.target.position.set(0, 0, -24);
@@ -1404,6 +1648,8 @@ function applyWeather(i, party = false) {
   if (w.cloud) { scene.userData.cloudMat.emissive.set(w.cloud); scene.userData.cloudMat.color.set(w.night ? '#202838' : '#ffffff'); }
   scene.userData.roadMat.color.set(w.road || '#ffffff');
   stars.visible = !!w.night; rain.visible = !!w.rain;
+  if (scene.userData.flakes) scene.userData.flakes.geometry.setDrawRange(0, w.snow ? 2600 : 420);
+  if (scene.userData.aurora) scene.userData.aurora.visible = !!w.night;
   headL.intensity = w.night ? 380 : 0;
   if (scene.userData.winMat) scene.userData.winMat.emissiveIntensity = w.night ? 1 : w.sunPos ? 0.35 : 0;
   wGrip = w.grip || 1;
@@ -2055,14 +2301,20 @@ function raceDone() {
 
 /* ---------------- 시즌 (5경기) ---------------- */
 const SEASON_N = 5, POINTS = [25, 18, 15, 12, 10, 8, 6, 4];
-const ROUND_NAME = ['봄 그랑프리', '바다 그랑프리', '도심 그랑프리', '단풍 그랑프리', '사막 그랑프리'];
-const ROUND_TRACK = [0, 2, 1, 3, 4]; // 라운드마다 달리는 트랙 (TRACKS 번호)
+const gpName = (t) => (t === 0 ? '봄' : TRACKS[t].name) + ' 그랑프리';
+const roundTrack = (r) => (season?.tracks || [0, 2, 1, 3, 4])[r] ?? 0; // 라운드마다 달리는 트랙 (TRACKS 번호). 예전에 시작한 시즌은 예전 순서
+const roundName = (r) => gpName(roundTrack(r));
+function drawTracks() { // 전체 트랙 중에서 겹치지 않게 5개 뽑기
+  const a = TRACKS.map((_, i) => i);
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a.slice(0, SEASON_N);
+}
 let season = store.get('hr-season', null); // { on, round(끝낸 경기 수), shapes[], pts{키:점수}, wins{}, diff }
 if (season) season.on = false;
 const ME_KEY = '__me';
 const keyOf = (c) => (c.me ? ME_KEY : c.name);
 function seasonNew() {
-  season = { on: true, round: 0, diff, shapes: AI_SET.map(() => Math.floor(Math.random() * SHAPES.length)), pts: {}, wins: {} };
+  season = { on: true, round: 0, diff, tracks: drawTracks(), shapes: AI_SET.map(() => Math.floor(Math.random() * SHAPES.length)), pts: {}, wins: {} };
   for (const k of [ME_KEY, ...AI_SET.map((a) => a.name)]) { season.pts[k] = 0; season.wins[k] = 0; }
   store.set('hr-season', season);
 }
@@ -2077,14 +2329,14 @@ function seasonHome(resumed = false) { // 홈의 시즌 버튼: 이어 하기 / 
   if (season.round === 0 && !resumed) return seasonRound();
   const go = async () => { unlockAudio(); await askSensors(); seasonRound(); };
   openResult({ title: season.round ? `🏆 시즌 ${season.round}/${SEASON_N}경기 끝` : '🏆 새 시즌',
-    sub: `다음: <b>${season.round + 1}라운드 · ${ROUND_NAME[season.round]}</b> · ${TRACKS[ROUND_TRACK[season.round]].name} 트랙 · ${DIFF_NAME[diff]}`,
+    sub: `다음: <b>${season.round + 1}라운드 · ${roundName(season.round)}</b> · ${DIFF_NAME[diff]}<br><small>이번 시즌: ${Array.from({ length: SEASON_N }, (_, r) => (r === season.round ? `<b>${TRACKS[roundTrack(r)].name}</b>` : TRACKS[roundTrack(r)].name)).join(' → ')}</small>`,
     rows2: season.round ? seasonTable() : null, rows2Title: '시즌 순위',
     main: [`▶ ${season.round + 1}라운드 시작`, go], alt: resumed ? null : ['새 시즌 처음부터', () => { seasonNew(); seasonRound(); }] });
   showOnly('result');
 }
 function seasonRound() {
   season.on = true;
-  const t = ROUND_TRACK[season.round] ?? 0;
+  const t = roundTrack(season.round);
   if (t !== trackIdx) { // 다른 트랙: 그 트랙으로 새로 열고 이어서
     store.set('hr-season', season); store.set('hr-track', t); store.set('hr-resume', 'season');
     showOnly(null); setMsg(`${TRACKS[t].name} 트랙으로 이동 중…`, 3000, true);
@@ -2115,9 +2367,9 @@ function seasonAfterRace(finishOrder, rows, title, sub) {
       showOnly('result');
     });
   };
-  openResult({ title: `${season.round}라운드 · ${title}`, time: `+${gain[ME_KEY]}점`, sub: `${ROUND_NAME[season.round - 1]} · ${sub} · 시즌 ${myRank}위`,
+  openResult({ title: `${season.round}라운드 · ${title}`, time: `+${gain[ME_KEY]}점`, sub: `${roundName(season.round - 1)} · ${sub} · 시즌 ${myRank}위`,
     rows, rows2: tbl, rows2Title: `시즌 순위 (${season.round}/${SEASON_N})`,
-    main: [last ? '🏆 시즌 시상식' : `▶ ${season.round + 1}라운드 · ${ROUND_NAME[season.round]}`, next] });
+    main: [last ? '🏆 시즌 시상식' : `▶ ${season.round + 1}라운드 · ${roundName(season.round)}`, next] });
   showOnly('result');
 }
 

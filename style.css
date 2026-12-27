@@ -253,6 +253,8 @@ button { font: inherit; cursor: pointer; }
 .hseg span { font-size: 11px; font-weight: 900; letter-spacing: 1px; color: #9aa6b8; margin-right: 6px; }
 .hseg button { border: 0; background: rgba(255,255,255,.1); color: #c9d1de; font-weight: 800; font-size: 13px; padding: 6px 14px; transform: skewX(-12deg); }
 .hseg button.on { background: #fff; color: #111; }
+.hseg button, .hseg span { white-space: nowrap; flex: none; }
+#trackSeg button { padding-left: 10px; padding-right: 10px; }
 
 .h-side { grid-area: side; display: flex; flex-direction: column; align-items: flex-end; justify-content: flex-end; gap: 6px; }
 .hs { border: 0; color: #fff; font-weight: 800; font-size: 14px; padding: 9px 18px; background: rgba(6,9,15,.72);
