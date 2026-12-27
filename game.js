@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-const VERSION = '3.7'; // 바꿀 때마다 올리기 (index.html, controller.html, controller.js도 같이)
+const VERSION = '3.8'; // 바꿀 때마다 올리기 (index.html, controller.html, controller.js도 같이)
 // 새 버전이 올라왔는데 폰·태블릿이 예전 파일을 기억하고 있으면 한 번 새로 받아온다
 fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then((j) => {
   if (!j?.v || j.v === VERSION) return;
@@ -2145,6 +2145,7 @@ let state = 'home';     // home | calib | lights | race | paused | done
 let mode = 'tt';        // tt(기록 도전) | quali | race
 let raceT = 0, wrongT = 0;
 const LAPS = 3, RACE_LAPS = 3;
+const racing = () => mode === 'race' || mode === 'online'; // 여러 대가 순위를 다투는 모드
 let bestLap = store.get('hr-bestlap' + TRACK_ID, null);
 let myName = store.get('hr-name', '');
 let wins = store.get('hr-wins', 0);
@@ -2155,7 +2156,7 @@ const fmt = (t) => { if (t == null || !isFinite(t)) return '--'; const m = Math.
 const FAST = new URLSearchParams(location.search).has('fast');
 
 function showOnly(id) {
-  for (const k of ['home', 'calib', 'pause', 'result', 'board', 'party', 'garage']) $(k).classList.toggle('hide', k !== id);
+  for (const k of ['home', 'calib', 'pause', 'result', 'board', 'party', 'garage', 'online']) $(k).classList.toggle('hide', k !== id);
 }
 function setMsg(text, ms = 1200, small = false) {
   const m = $('msg'); m.textContent = text; m.classList.toggle('small', small); m.classList.add('on');
@@ -2203,7 +2204,7 @@ function calibrate(done, title = '폰을 핸들처럼 똑바로 잡아 주세요
 
 function showDriveUI() {
   $('hud').classList.remove('hide'); $('pedals').classList.remove('hide');
-  $('hPos').classList.toggle('hide', mode !== 'race');
+  $('hPos').classList.toggle('hide', !racing());
   $('hDelta').classList.add('hide');
   for (const a of aiMeshes) a.visible = false;
   ghostMesh.visible = false;
@@ -2476,16 +2477,17 @@ function ttDone() {
 }
 
 const myLabel = () => (myName || '나');
+const tblHtml = (rows) => rows.map((r) => `<div class="row${r.me ? ' me' : ''}"><span class="rk">${r.rk}</span>
+    <span class="nm"><i class="dot" style="background:${r.color}"></i>${esc(r.name)}</span><span>${r.val}</span><span class="gap">${r.gap || ''}</span></div>`).join('');
 function openResult(o) {
+  delete $('resSub').dataset.wait;
   $('resTitle').textContent = o.title; $('resTime').textContent = o.time || '';
   $('resSub').innerHTML = o.sub || '';
   $('resNew').classList.toggle('hide', !newBestThisRun);
   $('resNew').textContent = `🎉 새 최고 랩 ${fmt(bestLap)}!`;
-  $('resTable').innerHTML = (o.rows || []).map((r) => `<div class="row${r.me ? ' me' : ''}"><span class="rk">${r.rk}</span>
-    <span class="nm"><i class="dot" style="background:${r.color}"></i>${esc(r.name)}</span><span>${r.val}</span><span class="gap">${r.gap || ''}</span></div>`).join('');
+  $('resTable').innerHTML = tblHtml(o.rows || []);
   $('resTable').classList.toggle('hide', !o.rows);
-  $('resTable2').innerHTML = (o.rows2 || []).map((r) => `<div class="row${r.me ? ' me' : ''}"><span class="rk">${r.rk}</span>
-    <span class="nm"><i class="dot" style="background:${r.color}"></i>${esc(r.name)}</span><span>${r.val}</span><span class="gap">${r.gap || ''}</span></div>`).join('');
+  $('resTable2').innerHTML = tblHtml(o.rows2 || []);
   $('resTable2').classList.toggle('hide', !o.rows2);
   $('resT2h').textContent = o.rows2Title || ''; $('resT2h').classList.toggle('hide', !o.rows2);
   $('resMain').textContent = o.main[0]; $('resMain').onclick = () => { showOnly(null); o.main[1](); };
@@ -2551,6 +2553,7 @@ function pauseGame() { if (state !== 'race') return; state = 'paused'; showOnly(
 function goHome() {
   if (podium.on) { podium.stop(); $('podium').classList.add('hide'); }
   if (season) season.on = false;
+  onlineLeave();
   state = 'home'; mode = 'tt'; cars = [me]; placeCar(me, 8, 0, true); ghost = null;
   $('hud').classList.add('hide'); $('pedals').classList.add('hide'); $('lights').classList.add('hide');
   for (const a of aiMeshes) a.visible = false; ghostMesh.visible = false;
@@ -2688,7 +2691,7 @@ function keyboardTilt(dt) {
 }
 
 function onMyEvent(ev) {
-  if (ev === 'start') { rec = []; if (mode !== 'race') { setMsg('기록 시작!', 800, true); buzz(30, true); } return; }
+  if (ev === 'start') { rec = []; if (!racing()) { setMsg('기록 시작!', 800, true); buzz(30, true); } return; }
   if (ev !== 'lap') return;
   const lt = me.laps[me.laps.length - 1];
   buzz(60, true);
@@ -2707,6 +2710,7 @@ function onMyEvent(ev) {
     const d = ghost ? lt - ghost.t : null;
     setMsg(`${me.laps.length + 1}랩 · ${fmt(lt)}${d != null ? (d < 0 ? ` (−${(-d).toFixed(2)})` : ` (+${d.toFixed(2)})`) : ''}`, 1600, true);
   }
+  if (mode === 'online') { onlineLap(); return; }
   if (mode === 'race') {
     if (me.laps.length >= RACE_LAPS) { me.done = true; me.finishT = raceT; raceDone(); return; }
     if (me.laps.length + 1 === RACE_LAPS) mus('set', 2);
@@ -2718,7 +2722,7 @@ let myCtl = { gas: false, brake: false };
 const coolBrain = aiBrain(0.55, 0);
 function step(dt) {
   if (!gotMotion) keyboardTilt(dt);
-  const driving = state === 'race' || (state === 'done' && (mode === 'race' || mode === 'party'));
+  const driving = state === 'race' || (state === 'done' && (racing() || mode === 'party'));
   const userDrive = state === 'race' && !me.done;
   const s = steerInput();
   me.steer = s;
@@ -2733,12 +2737,14 @@ function step(dt) {
     if (state === 'home' || state === 'calib') { for (let i = 0; i < 2; i++) physics(me, dt / 2, false, true, 0); }
     myCtl = { gas: false, brake: false }; return myCtl;
   }
+  if (mode === 'online' && state === 'race') raceT = Math.max(raceT, onClock() - dt); // 폰이 느려도 시간은 모두 똑같이 흐른다
   const sub = Math.max(1, Math.ceil(dt / (1 / 120))), h = dt / sub;
   for (let i = 0; i < sub; i++) {
     for (const c of cars) {
+      if (c.remote) continue; // 온라인 상대: 받은 위치로만 움직임
       let ctl;
       if (c.me) {
-        if (me.done) { me.ai = me.ai || coolBrain; ctl = aiControl(me, h, cars); }
+        if (me.done) { me.ai = me.ai || coolBrain; ctl = aiControl(me, h, mode === 'online' ? [me] : cars); }
         else ctl = { gas: gasOn, brake: brakeOn, s };
       } else if (c.human) {
         if (c.done || state !== 'race') { c.ai = c.ai || aiBrain(0.55, 0); ctl = aiControl(c, h, cars); }
@@ -2759,12 +2765,12 @@ function step(dt) {
         if (c.offT > 3) backToRoad(c, true);
       } else if (ev && state === 'race') onMyEvent(ev);
     }
-    if (cars.length > 1) collide(cars);
+    if (cars.length > 1 && mode !== 'online') collide(cars);
     raceT += h;
-    if (state !== 'race' && !(state === 'done' && (mode === 'race' || mode === 'party'))) break;
+    if (state !== 'race' && !(state === 'done' && (racing() || mode === 'party'))) break;
   }
   // 유령 기록 (0.1초마다)
-  if (mode !== 'race' && me.crossed && state === 'race') {
+  if (!racing() && me.crossed && state === 'race') {
     const lt = raceT - me.lapStart;
     while (rec.length / 3 * 0.1 <= lt) rec.push(Math.round(me.x * 10), Math.round(me.z * 10), Math.round(me.h * 100));
   }
@@ -3051,6 +3057,204 @@ for (const b of $('pAiSeg').querySelectorAll('button')) b.onclick = () => { pFil
 for (const b of $('pDiffSeg').querySelectorAll('button')) b.onclick = () => { diff = +b.dataset.d; store.set('hr-diff', diff); pRenderLobby(); refreshHome(); };
 addEventListener('pagehide', () => { try { net?.close(); } catch {} });
 
+/* ---------------- 온라인 대결: 각자 폰으로 ---------------- */
+let on = null, onRace = null, onBusy = false, onSendT = 0, onLightsT = null; // on: 방 (online.js), onRace: 지금 달리는 경기 { go, laps, who[] }
+const onClock = () => (on && onRace ? (on.now() - onRace.go) / 1000 : 0);
+let onLaps = store.get('hr-onlaps', 3);
+const ON_ERR = { none: '방을 찾을 수 없어요. 번호를 확인해 주세요', full: '방이 꽉 찼어요 (최대 4명)', closed: '방이 닫혔어요', error: '연결이 끊겼어요. 다시 들어와 주세요', old: '새 버전이 나왔어요. 앱을 닫았다 다시 열어 주세요' };
+const onNote = (t) => { $('onNote').textContent = t || ''; };
+const onMod = () => import('./online.js?v=' + VERSION);
+
+function onlineOpen(code = '') { // 첫 화면: 이름 + 방 만들기 / 번호로 들어가기
+  state = 'plobby'; mode = 'tt'; showOnly('online');
+  $('onEntry').classList.remove('hide'); $('onRoom').classList.add('hide');
+  $('onName').value = myName; if (code) $('onCode').value = code; onNote('');
+}
+function onName() {
+  const n = $('onName').value.trim().slice(0, 12);
+  if (!n) { onNote('이름을 먼저 적어 주세요'); $('onName').focus(); return null; }
+  if (n !== myName) { myName = n; store.set('hr-name', n); }
+  return n;
+}
+async function onlineCreate() {
+  if (onBusy || !onName()) return;
+  onBusy = true; onNote('방 만드는 중…');
+  try { const m = await onMod(); const code = await m.create({ track: trackIdx, laps: onLaps }); onBusy = false; await onlineJoin(code); }
+  catch { onNote('방을 만들 수 없어요 (인터넷·Firebase 규칙 확인)'); } finally { onBusy = false; }
+}
+function onlineReload(code, t) { // 방의 트랙으로 새로 열고 다시 들어가기
+  if (!TRACKS[t]) { onlineLeave(); onlineOpen(); onNote(ON_ERR.old); return; }
+  store.set('hr-track', t); store.set('hr-resume', 'online:' + code);
+  setMsg(`${TRACKS[t].name} 트랙으로 이동 중…`, 3000, true); setTimeout(() => location.reload(), 300);
+}
+async function onlineJoin(code) {
+  if (onBusy) return; const n = onName(); if (!n) return;
+  if (!/^\d{4}$/.test(code)) { onNote('방 번호 네 자리를 적어 주세요'); return; }
+  onBusy = true; onNote('들어가는 중…');
+  try {
+    const m = await onMod(), meta = await m.peek(code);
+    if (!meta) throw new Error('none');
+    if (meta.track !== trackIdx) { onlineReload(code, meta.track); return; }
+    let r = null, early = false;
+    r = await m.join(code, { n, c: myColor, s: myShape, tk: trackIdx }, {
+      onRoom: () => { if (r) onlineRoom(); else early = true; }, onCar: onlineCar,
+      onGone: (why) => { if (r && on !== r) return; onlineLeave(); goHome(); onlineOpen(); onNote(ON_ERR[why]); },
+    });
+    if (state !== 'plobby') { r.close(); return; } // 기다리는 사이에 처음으로 나감
+    on = r; onRace = null; on.seen = r.meta.race?.go || 0;
+    onlineLobby(); if (early) onlineRoom();
+  } catch (e) { onNote(ON_ERR[e.message] || '들어갈 수 없어요 (인터넷·Firebase 규칙 확인)'); } finally { onBusy = false; }
+}
+function onlineLeave() { clearInterval(onLightsT); onRace = null; const r = on; on = null; r?.close(); }
+
+function onlineLobby(ready = false) {
+  clearInterval(onLightsT);
+  state = 'plobby'; mode = 'tt'; onRace = null; cars = [me]; me.ai = null; placeCar(me, 8, 0, true); ghost = null;
+  for (const m of pMeshes) m.visible = false;
+  for (const k of ['hud', 'pedals', 'lights', 'backBtn']) $(k).classList.add('hide');
+  applyWeather(0); mus('stop');
+  showOnly('online'); $('onEntry').classList.add('hide'); $('onRoom').classList.remove('hide'); onNote('');
+  on.set({ r: ready ? 'ready' : 'lobby', c: myColor, s: myShape, g: null, f: null, b: null });
+  onlineRoom();
+}
+const ON_ST = { lobby: '준비 전', ready: '준비 완료', race: '달리는 중', done: '결과 보는 중' };
+function onlineRoom() { // 방 소식이 바뀔 때마다
+  if (!on) return;
+  const race = on.meta.race;
+  if (state === 'plobby' && on.meta.track !== trackIdx) { const c = on.code; onlineReload(c, on.meta.track); return; }
+  if (race && race.go !== on.seen) {
+    on.seen = race.go; const who = race.who.split(',');
+    if (state === 'plobby' && who.includes(on.uid) && race.go > on.now() - 20000) { onlineStart(race, who); return; }
+  }
+  if (onRace) { onlineSync(); return; }
+  if (state !== 'plobby') return;
+  const list = on.order(), host = on.isHost(), mine = on.me.r === 'ready';
+  $('onCodeB').textContent = on.code;
+  $('onList').innerHTML = list.map((e, i) => `<div class="pl"><i style="background:${CAR_COLORS.includes(e.c) ? e.c : '#888'}"></i>${esc(e.n)}<small>${SHAPES[e.s]?.name || ''}</small>
+    <span class="lk${e.r === 'ready' || i === 0 ? ' ok' : ''}">${i === 0 && e.r !== 'race' && e.r !== 'done' ? '방장' : e.tk !== on.meta.track ? '트랙 여는 중' : ON_ST[e.r] || ''}</span></div>`).join('')
+    + (list.length < 2 ? '<div class="empty">친구에게 방 번호나 초대 링크를 보내 주세요</div>' : '');
+  $('onTrack').innerHTML = '<span>트랙</span>' + TRACKS.map((t, i) => `<button data-v="${i}" class="${i === on.meta.track ? 'on' : ''}"${host ? '' : ' disabled'}>${t.name}</button>`).join('');
+  for (const b of $('onTrack').querySelectorAll('button')) b.onclick = () => { if (+b.dataset.v !== on.meta.track) on.setMeta('track', +b.dataset.v); };
+  for (const b of $('onLapSeg').querySelectorAll('button')) { b.classList.toggle('on', +b.dataset.v === on.meta.laps); b.disabled = !host; }
+  const others = list.filter((e) => e.uid !== on.uid), wait = others.filter((e) => e.r !== 'ready' || e.tk !== on.meta.track).length, go = $('onGo');
+  if (host) { go.textContent = !others.length ? '친구를 기다리는 중…' : wait ? `${wait}명 준비 기다리는 중…` : `🏁 출발 (${list.length}명)`; go.disabled = !others.length || !!wait; }
+  else { go.textContent = mine ? '✓ 준비 완료 (누르면 취소)' : '준비'; go.disabled = false; }
+}
+async function onlineGo() {
+  if (!on || onBusy) return;
+  const r = on, host = on.isHost(); unlockAudio();
+  onBusy = true; try { await askSensors(); } finally { onBusy = false; } // 핸들(기울기) 허락은 누를 때만 받을 수 있음
+  if (on !== r || state !== 'plobby') return;
+  if (!host) { on.set({ r: on.me.r === 'ready' ? 'lobby' : 'ready' }); return; }
+  const list = on.order(); if (!on.isHost() || list.length < 2 || list.some((e) => e.uid !== on.uid && (e.r !== 'ready' || e.tk !== on.meta.track))) return;
+  const who = list.map((e) => e.uid).sort(() => Math.random() - 0.5).join(',');
+  const wxi = !wxRandom ? 0 : Math.random() < 0.3 ? 0 : 1 + Math.floor(Math.random() * (WX.length - 1));
+  on.setMeta('race', { go: Math.round(on.now()) + 8500, who, wx: wxi, laps: on.meta.laps }).catch(() => onNote(ON_ERR.error));
+}
+
+function onlineStart(race, who) {
+  mode = 'online'; onRace = { go: race.go, laps: race.laps, who }; raceT = 0; rec = []; newBestThisRun = false; ghost = null; onSendT = 0;
+  me.ai = null; me.color = myColor; let slot = 0;
+  cars = who.filter((u) => u === on.uid || on.p[u]).map((u) => {
+    if (u === on.uid) return me;
+    const e = on.p[u], sh = SHAPES[e.s] ? e.s : 0, color = CAR_COLORS.includes(e.c) ? e.c : '#888888', mesh = pMeshes[slot++];
+    restyleCar(mesh, color, sh); setTag(mesh, e.n, color); mesh.visible = true;
+    return newCar({ name: e.n, color, shape: sh, st: statOf(sh), remote: true, uid: u, mesh, net: null });
+  });
+  cars.forEach((c, k) => { placeCar(c, 10 + k * 7, k % 2 ? 3.4 : -3.4, false); c.nP = c.prog; });
+  showDriveUI(); for (const c of cars) if (c.mesh) c.mesh.visible = true;
+  applyWeather(WX[race.wx] ? race.wx : 0);
+  on.set({ r: 'race', g: race.go, f: null, b: null });
+  calibrate(onlineLights, '온라인 대결 · 핸들을 똑바로 잡아 주세요');
+}
+function onlineLights() { // 서버 시계에 맞춰 모두 같은 순간에 출발
+  if (mode !== 'online') return;
+  state = 'lights';
+  const L = $('lights'), dots = [...L.querySelectorAll('i')], first = -(3.6 + 0.6 + (onRace.go % 900) / 1000); let n = 0;
+  dots.forEach((d) => d.classList.remove('on')); L.classList.remove('hide');
+  clearInterval(onLightsT);
+  onLightsT = setInterval(() => {
+    const t = onClock();
+    if (t < 0) { while (n < 5 && t >= first + n * 0.75) { dots[n++].classList.add('on'); beep(440, 0.15); buzz(25, true); } return; }
+    clearInterval(onLightsT); dots.forEach((d) => d.classList.remove('on')); L.classList.add('hide');
+    beep(880, 0.35, 0.15); buzz(90, true); state = 'race'; raceT = t; setMsg('출발!', 900); mus('hit');
+  }, 16);
+}
+function onlineCar(uid, a) { // 상대 위치 도착
+  if (!onRace || a.length < 5 || !a.every(Number.isFinite)) return;
+  const c = cars.find((x) => x.uid === uid); if (!c || a[0] < 0) return;
+  if (c.net && a[0] < c.net.t * 1000) return;
+  c.net = { t: a[0] / 1000, P: clamp(a[1], -N, N * 20), lat: clamp(a[2], -400, 400), rh: a[3], v: clamp(a[4], 0, 90) };
+}
+const onAng = (i, f) => { const a = headingOf(T[i]); return a + wrap(headingOf(T[(i + 1) % N]) - a) * f; };
+function onlineFrame(dt) {
+  if (!on || !onRace) return;
+  const t = onClock();
+  // 내 위치 보내기 (초당 8번). 멈춰 있거나 잠깐 멈춤이면 속도 0
+  if (t > 0 && (onSendT -= dt) <= 0) {
+    onSendT = 0.125; const i = me.idx, al = ((me.x - P[i].x) * T[i].x + (me.z - P[i].z) * T[i].z) / SEG;
+    on.sendCar([Math.round(t * 1000), (me.prog + al).toFixed(1), me.lat.toFixed(2), wrap(me.h - headingOf(T[i])).toFixed(2), (state === 'race' || state === 'done' ? me.v : 0).toFixed(1)].join(','));
+  }
+  // 상대 차: 받은 뒤 지난 시간만큼 길을 따라 앞으로 보내고, 어긋난 만큼 부드럽게 맞춘다
+  for (const c of cars) {
+    if (!c.remote || !c.net) continue;
+    const e = c.net, age = clamp(t - e.t, 0, 1.2), to = e.P + (e.v * Math.cos(e.rh) * age) / SEG;
+    c.nP += (e.v * Math.cos(e.rh) * (t - e.t < 1.2 ? 1 : 0) * dt) / SEG;
+    if (Math.abs(to - c.nP) * SEG > 40) { c.nP = to; c.lat = e.lat; } else c.nP += (to - c.nP) * Math.min(1, dt * 5);
+    const k = Math.min(1, dt * 7), pf = ((c.nP % N) + N) % N, i = Math.floor(pf) % N, f = pf - Math.floor(pf), j = (i + 1) % N;
+    c.lat += (e.lat - c.lat) * k; c.nh = (c.nh || 0) + wrap(e.rh - (c.nh || 0)) * k; c.v += (e.v - c.v) * k;
+    c.x = P[i].x + (P[j].x - P[i].x) * f + R[i].x * c.lat; c.z = P[i].z + (P[j].z - P[i].z) * f + R[i].z * c.lat; c.h = onAng(i, f) + c.nh;
+    c.idx = i; c.prog = c.nP;
+  }
+}
+function onlineLap() {
+  const n = me.laps.length;
+  if (n < onRace.laps) { if (n + 1 === onRace.laps) mus('set', 2); setMsg(n + 1 === onRace.laps ? '마지막 랩!' : `${n + 1}랩`, 1200); return; }
+  me.done = true; me.finishT = raceT; mus('finish', true); cheer(1); buzz(120, true); setMsg('🏁 완주!', 1400);
+  on.set({ r: 'done', f: Math.round(raceT * 1000), b: Math.round(Math.min(...me.laps) * 1000) });
+  const race = onRace;
+  setTimeout(() => {
+    if (onRace !== race || !on) return;
+    if (state !== 'race' && state !== 'paused') return;
+    state = 'done'; for (const k of ['hud', 'pedals', 'backBtn']) $(k).classList.add('hide');
+    openResult({ title: '🏁 완주!', time: fmt(me.finishT), sub: `온라인 · ${TRK.name} · ${race.laps}바퀴 · 내 최고 랩 ${fmt(Math.min(...me.laps))}`, rows: onlineRows(), main: ['🏁 한 판 더', () => onlineLobby(!on.isHost())], alt: ['대기실로', () => onlineLobby()] });
+    onlineSync();
+  }, FAST ? 200 : 2200);
+}
+function onlineRows() {
+  const l = cars.map((c) => ({ c, k: c.done ? c.finishT : c.gone ? 1e9 : 1e6 - c.prog })).sort((a, b) => a.k - b.k), t0 = l[0].c.finishT;
+  return l.map(({ c }, i) => ({ rk: i + 1, name: c.me ? myLabel() : c.name, color: c.color, me: c.me, val: c.done ? fmt(c.finishT) : c.gone ? '나감' : '달리는 중', gap: i && c.done ? `+${(c.finishT - t0).toFixed(2)}` : '' }));
+}
+function onlineSync() { // 상대의 완주·나감 반영
+  for (const c of cars) {
+    if (!c.remote) continue;
+    const e = on.p[c.uid], same = e && e.g === onRace.go;
+    if (same && e.f && !c.done) { c.done = true; c.finishT = e.f / 1000; if (!me.done) setMsg(`🏁 ${c.name} 완주!`, 1500, true); }
+    const gone = !c.done && !same && onClock() > 3; // 끊기거나 대기실로 돌아감
+    if (gone && !c.gone && !me.done) setMsg(`${c.name} 님이 나갔어요`, 1600, true);
+    c.gone = gone; if (c.mesh) c.mesh.visible = !(gone || !e);
+  }
+  if (state === 'done') {
+    const rows = onlineRows(), my = rows.find((r) => r.me).rk, all = cars.every((c) => c.done || c.gone);
+    $('resTable').innerHTML = tblHtml(rows);
+    $('resTitle').textContent = my === 1 && cars[0] ? '🏆 우승!' : `🏁 ${my}위`;
+    $('resSub').dataset.wait = all ? '' : ' · 다른 사람이 들어오는 중…';
+  }
+}
+$('onBtn').onclick = () => { unlockAudio(); onlineOpen(); };
+$('onMake').onclick = onlineCreate;
+$('onJoin').onclick = () => onlineJoin($('onCode').value.trim());
+$('onGo').onclick = onlineGo;
+$('onBack').onclick = $('onOut').onclick = () => goHome();
+$('onShare').onclick = async () => {
+  const u = new URL(location.href.split(/[?#]/)[0]); u.searchParams.set('on', on.code);
+  if (new URLSearchParams(location.search).has('test')) u.searchParams.set('test', 1);
+  const text = `🏎️ 핸들 레이싱 온라인 대결! 방 번호 ${on.code}`;
+  try { if (navigator.share) { await navigator.share({ title: '핸들 레이싱', text, url: u.href }); return; } } catch (e) { if (e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(`${text}\n${u.href}`); onNote('초대 링크를 복사했어요'); } catch { onNote(u.href); }
+};
+for (const b of $('onLapSeg').querySelectorAll('button')) b.onclick = () => { onLaps = +b.dataset.v; store.set('hr-onlaps', onLaps); on?.setMeta('laps', onLaps); };
+
 /* ---------------- 루프 ---------------- */
 function poseMesh(m, c) {
   m.position.set(c.x, 0, c.z); m.rotation.y = c.h;
@@ -3065,7 +3269,11 @@ function resize() {
 addEventListener('resize', resize); resize();
 placeCar(me, 8, 0, true);
 refreshHome();
-if (store.get('hr-resume', null) === 'season') { store.set('hr-resume', null); seasonHome(true); } // 시즌 중 트랙을 바꾸느라 새로 열림
+const resume = store.get('hr-resume', null) || ''; if (resume) store.set('hr-resume', null);
+const inviteCode = (new URLSearchParams(location.search).get('on') || '').replace(/\D/g, '').slice(0, 4);
+if (resume.startsWith('online:')) { onlineOpen(resume.slice(7)); onlineJoin(resume.slice(7)); }
+else if (inviteCode) { onlineOpen(inviteCode); history.replaceState(null, '', location.pathname + (location.search.includes('test') ? '?test=1' : '')); }
+if (resume === 'season') seasonHome(true); // 시즌 중 트랙을 바꾸느라 새로 열림
 
 function frame(now) {
   requestAnimationFrame(frame);
@@ -3080,6 +3288,7 @@ function frame(now) {
     renderer.render(scene, camera); return;
   }
   if (mode === 'party') { partyFrame(dt); return; }
+  if (mode === 'online') onlineFrame(dt);
 
   // 내 차 시점 (차 안 / 차 밖)
   const off = Math.abs(me.lat) > HALF + CURB, onCurb = !off && Math.abs(me.lat) > HALF;
@@ -3141,11 +3350,11 @@ function frame(now) {
   engineSound(rpmOf(me.v) + (state === 'lights' && gasOn ? 0.5 : 0), gasOn ? 1 : 0, state !== 'home' && state !== 'paused');
 
   if (state !== 'home') {
-    const lapNo = Math.min(me.laps.length + 1, mode === 'race' ? RACE_LAPS : LAPS);
-    $('hLap').textContent = mode === 'quali' ? '퀄리파잉' : `랩 ${lapNo}/${mode === 'race' ? RACE_LAPS : LAPS}`;
-    $('hTime').textContent = mode === 'race' ? fmt(raceT) : fmt(me.crossed ? raceT - me.lapStart : 0);
+    const lapN = mode === 'online' ? onRace?.laps || LAPS : mode === 'race' ? RACE_LAPS : LAPS, lapNo = Math.min(me.laps.length + 1, lapN);
+    $('hLap').textContent = mode === 'quali' ? '퀄리파잉' : `랩 ${lapNo}/${lapN}`;
+    $('hTime').textContent = racing() ? fmt(raceT) : fmt(me.crossed ? raceT - me.lapStart : 0);
     $('hBest').textContent = `최고 랩 ${fmt(bestLap)}`;
-    if (mode === 'race') $('hPos').textContent = `P${positionOf(me)}/${cars.length}`;
+    if (racing()) $('hPos').textContent = `P${positionOf(me)}/${cars.length}`;
     deltaT -= dt;
     if (deltaT <= 0) {
       deltaT = 0.25;
@@ -3182,7 +3391,8 @@ requestAnimationFrame(frame);
 
 // 테스트용
 window.__game = { THREE, makeCarMesh,
-  me, get cars() { return cars; }, get state() { return state; }, get mode() { return mode; }, get ghost() { return ghost; },
+  me, get on() { return on; }, onlineOpen, onlineJoin, onlineCreate, onlineGo,
+  get cars() { return cars; }, get state() { return state; }, get mode() { return mode; }, get ghost() { return ghost; },
   get raceT() { return raceT; }, P, T, R, N, VT, ghostMesh, camera, renderer, scene,
   setTilt(t) { tilt = t; }, get music() { return music; }, unlockAudio, setState(s) { state = s; }, applyWeather, toggleView, get viewOut() { return viewOut; }, get wx() { return wx; }, get crowdExcite() { return crowdExcite; }, set wxRandom(v) { wxRandom = v; }, startTT, startQuali, startFinal, goHome, openParty, startParty, players, get net() { return net; },
   // 내 차를 자동 운전으로 sec초 진행 (steerFn 없으면 컴퓨터와 같은 운전)

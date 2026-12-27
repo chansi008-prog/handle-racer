@@ -288,6 +288,92 @@
           ".write": "auth != null && auth.uid === $uid",
           ".validate": "newData.hasChildren(['t','p']) && newData.child('t').isNumber() && newData.child('p').isString() && newData.child('p').val().length <= 40000"
         }
+      },
+      "on": {
+        "$code": {
+          ".read": "auth != null",
+          ".write": "auth != null && ((!data.exists() && newData.child('meta').exists() && !newData.child('p').exists() && !newData.child('c').exists()) || (data.exists() && !newData.exists() && (!data.child('p').exists() || data.child('meta/created').val() < now - 43200000)))",
+          ".validate": "$code.matches(/^[0-9]{4}$/)",
+          "meta": {
+            ".write": "auth != null && data.exists() && newData.exists() && root.child('hr/on/'+$code+'/p/'+auth.uid).exists()",
+            ".validate": "newData.hasChildren(['created','track','laps'])",
+            "created": {
+              ".validate": "data.exists() ? newData.val() === data.val() : newData.val() === now"
+            },
+            "track": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 50"
+            },
+            "laps": {
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 10"
+            },
+            "race": {
+              ".validate": "newData.hasChildren(['go','who','wx','laps'])",
+              "go": {
+                ".validate": "newData.isNumber() && newData.val() < now + 60000"
+              },
+              "who": {
+                ".validate": "newData.isString() && newData.val().length <= 300"
+              },
+              "wx": {
+                ".validate": "newData.isNumber()"
+              },
+              "laps": {
+                ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 10"
+              },
+              "$x": {
+                ".validate": "false"
+              }
+            },
+            "$x": {
+              ".validate": "false"
+            }
+          },
+          "p": {
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid && (!newData.exists() || root.child('hr/on/'+$code+'/meta').exists())",
+              ".validate": "newData.hasChildren(['n','c','s','j','tk','r'])",
+              "n": {
+                ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 12"
+              },
+              "c": {
+                ".validate": "newData.isString() && newData.val().length <= 9"
+              },
+              "s": {
+                ".validate": "newData.isNumber()"
+              },
+              "j": {
+                ".validate": "newData.isNumber()"
+              },
+              "tk": {
+                ".validate": "newData.isNumber()"
+              },
+              "r": {
+                ".validate": "newData.isString() && newData.val().length <= 8"
+              },
+              "g": {
+                ".validate": "newData.isNumber()"
+              },
+              "f": {
+                ".validate": "newData.isNumber()"
+              },
+              "b": {
+                ".validate": "newData.isNumber()"
+              },
+              "$x": {
+                ".validate": "false"
+              }
+            }
+          },
+          "c": {
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid && (!newData.exists() || root.child('hr/on/'+$code+'/p/'+auth.uid).exists())",
+              ".validate": "newData.isString() && newData.val().length <= 80"
+            }
+          },
+          "$x": {
+            ".validate": "false"
+          }
+        }
       }
     },
     "teamgt": {
