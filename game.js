@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-const VERSION = '3.5'; // 바꿀 때마다 올리기 (index.html, controller.html, controller.js도 같이)
+const VERSION = '3.6'; // 바꿀 때마다 올리기 (index.html, controller.html, controller.js도 같이)
 // 새 버전이 올라왔는데 폰·태블릿이 예전 파일을 기억하고 있으면 한 번 새로 받아온다
 fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then((j) => {
   if (!j?.v || j.v === VERSION) return;
@@ -849,12 +849,13 @@ const CAR_PARTS = await Promise.all([0, 1, 2, 3, 4].map(async (i) => {
   } catch (e) { console.warn(`차 모형 ${i}을 못 읽음`, e); return null; }
 }));
 // 차종별 특징: top 최고속도, acc 가속, turn 방향 전환, grip 커브 접지, off 풀밭, rain 빗길, mass 무게(부딪힘)
+// 능력치는 5개 트랙 평균 랩이 차끼리 비슷하도록 맞춘 값 (잘 모는 경우 ±0.4초). 바꾸면 다시 재 볼 것
 const SHAPES = [
   { name: '스포츠카', icon: '🏎️', eye: 1.15, desc: '뭐든 고르게 잘하는 차', st: { top: 1.0, acc: 1.0, turn: 1.0, grip: 1.0, off: 1.0, rain: 1.0, mass: 1.0 } },
-  { name: '포뮬러', icon: '🏁', eye: 0.95, desc: '가장 빠르고 잘 붙지만 풀밭·빗길에 약해요', st: { top: 1.03, acc: 1.06, turn: 1.05, grip: 1.05, off: 0.7, rain: 0.88, mass: 0.8 } },
-  { name: 'SUV', icon: '🚙', eye: 1.5, desc: '느리지만 풀밭·빗길에 강하고 부딪혀도 끄떡없어요', st: { top: 0.96, acc: 0.94, turn: 0.93, grip: 0.97, off: 1.55, rain: 1.12, mass: 1.5 } },
-  { name: '클래식', icon: '🚗', eye: 1.2, desc: '천천히 출발하지만 직선 끝 속도가 높아요', st: { top: 1.06, acc: 0.88, turn: 0.95, grip: 0.98, off: 1.0, rain: 1.0, mass: 1.2 } },
-  { name: '꼬마차', icon: '🚐', eye: 1.35, desc: '최고 속도는 낮지만 출발이 빠르고 핸들이 날렵해요', st: { top: 0.9, acc: 1.18, turn: 1.18, grip: 1.06, off: 1.1, rain: 1.0, mass: 0.75 } },
+  { name: '포뮬러', icon: '🏁', eye: 0.95, desc: '잘 몰면 가장 빠르지만 실수하면 손해가 커요. 풀밭·빗길에 약해요', st: { top: 1.03, acc: 1.05, turn: 1.04, grip: 0.98, off: 0.92, rain: 0.96, mass: 0.8 } },
+  { name: 'SUV', icon: '🚙', eye: 1.5, desc: '직선은 조금 느리지만 풀밭·빗길에 강하고 부딪혀도 끄떡없어요', st: { top: 0.97, acc: 0.96, turn: 0.93, grip: 1.03, off: 1.08, rain: 1.03, mass: 1.5 } },
+  { name: '클래식', icon: '🚗', eye: 1.2, desc: '천천히 출발하지만 직선 끝 속도가 높아요', st: { top: 1.07, acc: 0.86, turn: 0.94, grip: 1.0, off: 1.05, rain: 1.0, mass: 1.2 } },
+  { name: '꼬마차', icon: '🚐', eye: 1.35, desc: '출발이 빠르고 핸들이 날렵하지만 직선에서 느리고 풀밭에 약해요', st: { top: 0.93, acc: 1.14, turn: 1.1, grip: 1.02, off: 0.8, rain: 0.99, mass: 0.75 } },
 ];
 const statOf = (shape) => SHAPES[shape]?.st || SHAPES[0].st;
 const CAR_COLORS = ['#e8402a', '#22357a', '#04573a', '#ff8700', '#00d2be', '#ff7ac8', '#f4f4f4', '#2b2f36'];
@@ -2339,7 +2340,7 @@ function openGarage() {
   loop();
 }
 // 차고: 능력치 막대 (스포츠카 = 가운데)
-const STAT_ROWS = [['최고 속도', 'top', 0.88, 1.08], ['가속', 'acc', 0.8, 1.2], ['방향 전환', 'turn', 0.85, 1.2], ['커브 접지', 'grip', 0.88, 1.12], ['풀밭·빗길', 'offr', 0.75, 1.35]];
+const STAT_ROWS = [['최고 속도', 'top', 0.88, 1.08], ['가속', 'acc', 0.8, 1.2], ['방향 전환', 'turn', 0.85, 1.2], ['커브 접지', 'grip', 0.94, 1.06], ['풀밭·빗길', 'offr', 0.82, 1.1]];
 function drawStats() {
   const el = $('gStats'); if (!el) return;
   const st = statOf(myShape);

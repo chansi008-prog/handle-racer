@@ -1,6 +1,6 @@
 // 폰 핸들: 기울기·페달을 큰 화면으로 보내고, 순위·진동을 받는다
 import { joinRoom } from './net.js';
-const VERSION = '3.5';
+const VERSION = '3.6';
 // 새 버전이 올라왔는데 폰·태블릿이 예전 파일을 기억하고 있으면 한 번 새로 받아온다
 fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then((j) => {
   if (!j?.v || j.v === VERSION) return;
@@ -81,7 +81,7 @@ function tapTick() { if (!vibOn || canVib) return false; if (navigator.userActiv
 
 /* ---- 내 차 / 시점 ---- */
 const CARS = [['🏎️', '스포츠카'], ['🏁', '포뮬러'], ['🚙', 'SUV'], ['🚗', '클래식'], ['🚐', '꼬마차']];
-const CAR_DESC = ['뭐든 고르게 잘하는 차', '가장 빠르고 잘 붙지만 풀밭·빗길에 약해요', '느리지만 풀밭·빗길에 강하고 부딪혀도 끄떡없어요', '천천히 출발하지만 직선 끝 속도가 높아요', '최고 속도는 낮지만 출발이 빠르고 핸들이 날렵해요'];
+const CAR_DESC = ['뭐든 고르게 잘하는 차', '잘 몰면 가장 빠르지만 실수하면 손해가 커요. 풀밭·빗길에 약해요', '직선은 조금 느리지만 풀밭·빗길에 강하고 부딪혀도 끄떡없어요', '천천히 출발하지만 직선 끝 속도가 높아요', '출발이 빠르고 핸들이 날렵하지만 직선에서 느리고 풀밭에 약해요'];
 let car = store.get('hr-shape', 0), view = store.get('hr-pview', 1), col = store.get('hr-pcolor', null);
 { const o = { '#1f8fff': '#22357a', '#22b35a': '#04573a', '#ffb300': '#ff8700', '#8a4fd8': '#00d2be' }; if (o[col]) { col = o[col]; store.set('hr-pcolor', col); } } // 예전 색 → 새 색
 const COLS = ['#e8402a', '#22357a', '#04573a', '#ff8700', '#00d2be', '#ff7ac8', '#f4f4f4', '#2b2f36'];
