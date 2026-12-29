@@ -333,3 +333,5 @@ html.rot .hs { padding: 7px 14px; font-size: 13px; } html.rot .hs.car { font-siz
 .online-card #onGo { margin-top: 8px; } .online-card .ghost { padding: 6px; margin-top: 4px; }
 #resSub[data-wait]::after { content: attr(data-wait); color: #c8321f; font-weight: 800; }
 .online-card .seg button, .online-card .seg span { white-space: nowrap; } .online-card #onTrack { flex-wrap: wrap; gap: 4px; }
+.h-notes { flex: none; text-align: right; white-space: nowrap; }
+.h-notes .h-credit { font-size: 9px; line-height: 1.3; opacity: .85; } .h-credit a { color: inherit; }

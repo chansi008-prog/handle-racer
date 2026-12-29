@@ -1,0 +1,11 @@
+Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0 License
+http://creativecommons.org/licenses/by/4.0/
+
+ready.m4a = "Ready Aim Fire"
+metal.m4a = "Metalmania"
+getaway.m4a = "Mistake the Getaway"
+armies.m4a = "Five Armies"
+king.m4a = "Hall of the Mountain King"
+
+앞뒤를 자르고, 소리 크기를 고르게 맞추고, AAC로 줄였음.

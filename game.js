@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-const VERSION = '3.8'; // 바꿀 때마다 올리기 (index.html, controller.html, controller.js도 같이)
+const VERSION = '3.9'; // 바꿀 때마다 올리기 (index.html, controller.html, controller.js도 같이)
 // 새 버전이 올라왔는데 폰·태블릿이 예전 파일을 기억하고 있으면 한 번 새로 받아온다
 fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then((j) => {
   if (!j?.v || j.v === VERSION) return;
@@ -7,7 +7,7 @@ fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json(
   if (u.searchParams.get('u') === j.v) return; // 이미 한 번 시도함
   u.searchParams.set('u', j.v); location.replace(u.toString());
 }).catch(() => {});
-import { createMusic } from './music.js?v=3.3'; // 음악을 바꾸면 이 v도 올리기
+import { createMusic } from './music.js?v=3.9'; // 음악을 바꾸면 이 v도 올리기
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
@@ -1833,7 +1833,7 @@ function buzz(ms, force = false) {
 
 /* ---------------- 소리 ---------------- */
 let ac = null, eng = null, music = null;
-const MUSIC_VOL = 0.32;
+const MUSIC_VOL = 0.4;
 let musicOn = store.get('hr-music', true);
 const mus = (fn, ...a) => { try { music?.[fn](...a); } catch {} };
 function unlockAudio() {
