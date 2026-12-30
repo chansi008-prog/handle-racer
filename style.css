@@ -181,7 +181,8 @@ button { font: inherit; cursor: pointer; }
 /* 차고 능력치 */
 .g-stats { margin-top: 8px; }
 .g-desc { margin: 0 0 6px; font-size: 13px; color: #5b6475; font-weight: 600; }
-.g-stat { display: grid; grid-template-columns: 70px 1fr; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: #3a4252; margin: 3px 0; }
+.g-stat { display: grid; grid-template-columns: 84px 1fr; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: #3a4252; margin: 3px 0; }
+.g-stat small { color: #c0341f; font-weight: 800; }
 .g-stat i { display: block; height: 8px; border-radius: 6px; background: #e4e8ef; overflow: hidden; }
 .g-stat b { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, #ffb300, #e8402a); transition: width .25s; }
 

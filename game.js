@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-const VERSION = '4.1'; // 바꿀 때마다 올리기 (index.html, controller.html, controller.js도 같이)
+const VERSION = '4.2'; // 바꿀 때마다 올리기 (index.html, controller.html, controller.js도 같이)
 // 새 버전이 올라왔는데 폰·태블릿이 예전 파일을 기억하고 있으면 한 번 새로 받아온다
 fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then((j) => {
   if (!j?.v || j.v === VERSION) return;
@@ -1136,15 +1136,16 @@ const CAR_PARTS = await Promise.all([0, 1, 2, 3, 4].map(async (i) => {
     return out;
   } catch (e) { console.warn(`차 모형 ${i}을 못 읽음`, e); return null; }
 }));
-// 차종별 특징: top 최고속도, acc 가속, turn 방향 전환, grip 커브 접지, off 풀밭, rain 빗길, mass 무게(부딪힘)
-// 능력치는 5개 트랙 평균 랩이 차끼리 비슷하도록 맞춘 값 (잘 모는 경우 ±0.4초). 바꾸면 다시 재 볼 것
+// 차종별 특징: kmh 직선 최고 속도(이 값에서 top을 계산), acc 가속, turn 방향 전환, grip 커브 접지, off 풀밭, rain 빗길, mass 무게(부딪힘)
+// 능력치는 10개 트랙 평균 랩이 차끼리 비슷하도록 맞춘 값 (잘 모는 경우 60.1~61.2초). 바꾸면 다시 재 볼 것
 const SHAPES = [
-  { name: '스포츠카', icon: '🏎️', eye: 1.15, desc: '뭐든 고르게 잘하는 차', st: { top: 1.0, acc: 1.0, turn: 1.0, grip: 1.0, off: 1.0, rain: 1.0, mass: 1.0 } },
-  { name: '포뮬러', icon: '🏁', eye: 0.95, desc: '잘 몰면 가장 빠르지만 실수하면 손해가 커요. 풀밭·빗길에 약해요', st: { top: 1.03, acc: 1.05, turn: 1.04, grip: 0.98, off: 0.92, rain: 0.96, mass: 0.8 } },
-  { name: 'SUV', icon: '🚙', eye: 1.5, desc: '직선은 조금 느리지만 풀밭·빗길에 강하고 부딪혀도 끄떡없어요', st: { top: 0.97, acc: 0.96, turn: 0.93, grip: 1.03, off: 1.08, rain: 1.03, mass: 1.5 } },
-  { name: '클래식', icon: '🚗', eye: 1.2, desc: '천천히 출발하지만 직선 끝 속도가 높아요', st: { top: 1.07, acc: 0.86, turn: 0.94, grip: 1.0, off: 1.05, rain: 1.0, mass: 1.2 } },
-  { name: '꼬마차', icon: '🚐', eye: 1.35, desc: '출발이 빠르고 핸들이 날렵하지만 직선에서 느리고 풀밭에 약해요', st: { top: 0.93, acc: 1.14, turn: 1.1, grip: 1.02, off: 0.8, rain: 0.99, mass: 0.75 } },
+  { name: '스포츠카', icon: '🏎️', eye: 1.15, desc: '뭐든 고르게 잘하는 차', st: { kmh: 190, acc: 1.0, turn: 1.0, grip: 1.0, off: 1.0, rain: 1.0, mass: 1.0 } },
+  { name: '포뮬러', icon: '🏁', eye: 0.95, desc: '직선에서 압도적으로 빨라요. 실수하면 손해가 크고 빗길에 약해요', st: { kmh: 212, acc: 1.05, turn: 1.04, grip: 0.97, off: 1.03, rain: 0.96, mass: 0.8 } },
+  { name: 'SUV', icon: '🚙', eye: 1.5, desc: '직선은 느리지만 풀밭·빗길에 강하고 부딪혀도 끄떡없어요', st: { kmh: 180, acc: 1.0, turn: 0.93, grip: 1.02, off: 1.04, rain: 1.03, mass: 1.5 } },
+  { name: '클래식', icon: '🚗', eye: 1.2, desc: '천천히 출발하지만 긴 직선에서 무섭게 빨라져요', st: { kmh: 202, acc: 0.86, turn: 0.94, grip: 1.0, off: 1.05, rain: 1.0, mass: 1.2 } },
+  { name: '꼬마차', icon: '🚐', eye: 1.35, desc: '출발이 가장 빠르고 날렵하지만 직선에서 가장 느리고 풀밭에 약해요', st: { kmh: 166, acc: 1.28, turn: 1.1, grip: 1.02, off: 0.75, rain: 0.99, mass: 0.75 } },
 ];
+for (const { st } of SHAPES) { const v = st.kmh / 3.6; st.top = v / 58 / Math.pow(1 - (1.2 + 0.0008 * v * v) / (15 * st.acc), 1 / 1.6); } // physics()의 저항과 가속이 맞서는 속도
 const statOf = (shape) => SHAPES[shape]?.st || SHAPES[0].st;
 const CAR_COLORS = ['#e8402a', '#22357a', '#04573a', '#ff8700', '#00d2be', '#ff7ac8', '#f4f4f4', '#2b2f36'];
 // 공용 재질 (차마다 새로 만들지 않음)
@@ -1948,13 +1949,13 @@ function squealSound(level, v) {
 }
 const ENG_VOL = 0.13;
 // 소리용 회전수: 변속하면 실제 차처럼 조금만 떨어진다 (계기판 눈금은 rpmOf 그대로)
-function revOf(v) { const x = (rpmOf(v) - 0.3) / 0.7; return gearOf(v) === 1 ? 0.06 + 0.94 * x : 0.5 + 0.5 * x; }
+function revOf(v, st) { const x = (rpmOf(v, st) - 0.3) / 0.7; return gearOf(v, st) === 1 ? 0.06 + 0.94 * x : 0.5 + 0.5 * x; }
 let blipT = -1, nearCar = null, nearD = 0;
 function engineSound(c, gas, on, rev = null) {
   if (!eng?.mine) return;
   const t = ac.currentTime;
   if (blipT >= 0) return; // 차고에서 소리 들려주는 중
-  eng.mine.set(on ? c.shape : 0, on ? rev ?? revOf(c.v) : 0, gas ? 1 : 0, on ? ENG_VOL * (viewOut ? 1 : 0.85) : 0);
+  eng.mine.set(on ? c.shape : 0, on ? rev ?? revOf(c.v, c.st) : 0, gas ? 1 : 0, on ? ENG_VOL * (viewOut ? 1 : 0.85) : 0);
   if (eng.windG) {
     const off = on && Math.abs(c.lat) > HALF + CURB, k = on ? Math.min(1, c.v / 58) : 0;
     eng.windG.gain.setTargetAtTime(off ? 0.12 * Math.min(1, c.v / 15) : 0.05 * k * k, t, 0.15); eng.wF.frequency.setTargetAtTime(off ? 130 : 350 + 500 * k, t, 0.15);
@@ -1964,7 +1965,7 @@ function engineSound(c, gas, on, rev = null) {
   if (on) for (const o of cars) { if (o === c || o.v < 1) continue; const d = Math.hypot(o.x - c.x, o.z - c.z) * (o === nearCar ? 0.8 : 1); if (d < bd) { bd = d; best = o; } }
   if (!best) { eng.near.set(0, 0, 0, 0); nearCar = null; return; }
   const d = Math.hypot(best.x - c.x, best.z - c.z), dv = best === nearCar ? clamp((d - nearD) * 60, -40, 40) : 0; nearCar = best; nearD = d;
-  eng.near.set(best.shape || 0, revOf(best.v), 1, ENG_VOL * 0.6 * (1 - Math.min(1, d / 45)) ** 1.5, clamp(1 - dv / 340, 0.88, 1.12));
+  eng.near.set(best.shape || 0, revOf(best.v, best.st), 1, ENG_VOL * 0.6 * (1 - Math.min(1, d / 45)) ** 1.5, clamp(1 - dv / 340, 0.88, 1.12));
 }
 // 차고에서 차를 고르면 '부웅' 하고 그 차 소리를 들려준다
 function engineBlip(shape) {
@@ -1986,8 +1987,9 @@ function beep(freq, dur = 0.18, vol = 0.12) {
 /* ---------------- 차 물리 ---------------- */
 const GRIP = 22;
 const GEARS = [0, 11, 20, 29, 38, 47, 99];
-function gearOf(v) { let g = 1; while (g < 6 && v > GEARS[g]) g++; return g; }
-function rpmOf(v) { const g = gearOf(v), lo = GEARS[g - 1], hi = Math.min(GEARS[g], 60); return 0.3 + 0.7 * Math.min(1, (v - lo) / (hi - lo)); }
+const gv = (v, st) => v * 57 / ((st?.kmh || 190) / 3.6); // 차마다 자기 최고 속도에서 6단 끝까지 돈다
+function gearOf(v0, st = me.st) { const v = gv(v0, st); let g = 1; while (g < 6 && v > GEARS[g]) g++; return g; }
+function rpmOf(v0, st = me.st) { const v = gv(v0, st), g = gearOf(v0, st), lo = GEARS[g - 1], hi = Math.min(GEARS[g], 60); return 0.3 + 0.7 * Math.min(1, (v - lo) / (hi - lo)); }
 
 function newCar(o) {
   return Object.assign({ x: 0, z: 0, h: 0, v: 0, idx: 0, lat: 0, steer: 0, slip: 0, laps: [], half: false,
@@ -2089,7 +2091,7 @@ const VT = new Float32Array(N);
     const a = T[(i - 6 + N) % N], b = T[(i + 6) % N];
     const ang = Math.abs(Math.atan2(a.x * b.z - a.z * b.x, a.x * b.x + a.z * b.z));
     const k = ang / (12 * SEG);
-    VT[i] = Math.min(58, Math.sqrt((GRIP * 0.92) / Math.max(k, 1e-5)));
+    VT[i] = Math.min(75, Math.sqrt((GRIP * 0.92) / Math.max(k, 1e-5)));
   }
   for (let pass = 0; pass < 2; pass++) for (let i = N - 1; i >= 0; i--) {
     const j = (i + 1) % N; VT[i] = Math.min(VT[i], Math.sqrt(VT[j] * VT[j] + 2 * 20 * SEG));
@@ -2675,14 +2677,14 @@ function openGarage() {
   loop();
 }
 // 차고: 능력치 막대 (스포츠카 = 가운데)
-const STAT_ROWS = [['최고 속도', 'top', 0.88, 1.08], ['가속', 'acc', 0.8, 1.2], ['방향 전환', 'turn', 0.85, 1.2], ['커브 접지', 'grip', 0.94, 1.06], ['풀밭·빗길', 'offr', 0.82, 1.1]];
+const STAT_ROWS = [['최고 속도', 'top', 0.8, 1.24], ['가속', 'acc', 0.72, 1.32], ['방향 전환', 'turn', 0.85, 1.2], ['커브 접지', 'grip', 0.94, 1.06], ['풀밭·빗길', 'offr', 0.8, 1.08]];
 function drawStats() {
   const el = $('gStats'); if (!el) return;
   const st = statOf(myShape);
   el.innerHTML = `<p class="g-desc">${SHAPES[myShape].desc}</p>` + STAT_ROWS.map(([n, k, lo, hi]) => {
     const v = k === 'offr' ? (st.off + st.rain) / 2 : st[k];
     const pct = Math.round(Math.max(0.08, Math.min(1, (v - lo) / (hi - lo))) * 100);
-    return `<div class="g-stat"><span>${n}</span><i><b style="width:${pct}%"></b></i></div>`;
+    return `<div class="g-stat"><span>${n}${k === 'top' ? ` <small>${st.kmh}</small>` : ''}</span><i><b style="width:${pct}%"></b></i></div>`;
   }).join('');
 }
 function garageSync() {
@@ -3072,7 +3074,7 @@ function partyFrame(dt) {
       camera.position.set(-c.lgS * 0.05, eyeH, 0); camera.rotation.set(-0.035, c.steer * -0.04 + c.da * 0.25, -c.lgS * 0.018);
       camera.aspect = r.w / r.h; camera.fov = 58 + Math.min(12, c.v * 0.2); camera.updateProjectionMatrix();
       wheelSpin.rotation.z = -c.steer * 0.7;
-      drawGauge(Math.round(c.v * 3.6), gearOf(c.v), rpmOf(c.v));
+      drawGauge(Math.round(c.v * 3.6), gearOf(c.v, c.st), rpmOf(c.v, c.st));
       headL.intensity = WX[wx].night ? 380 : 0;
       renderer.render(scene, camera);
       cockpit.visible = false; c.mesh.visible = true; headL.intensity = 0;
@@ -3115,7 +3117,7 @@ function partyFrame(dt) {
     // 폰으로: 상태(초당 6번), 진동
     if (slow) net?.send(c.uid, { t: 'st', p: pos, n: cars.length, lap, laps: pLaps, v: Math.round(c.v * 3.6), off, wrong, state });
     if (state === 'race' && !c.done) {
-      const g = gearOf(c.v), onCurb = !off && Math.abs(c.lat) > HALF && Math.abs(c.lat) <= HALF + CURB;
+      const g = gearOf(c.v, c.st), onCurb = !off && Math.abs(c.lat) > HALF && Math.abs(c.lat) <= HALF + CURB;
       let ms = 0;
       if (c.bumpT > 0) { ms = 70; c.bumpT = 0; }
       else if (g !== c.lastGear) ms = 14;
