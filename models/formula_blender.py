@@ -62,6 +62,26 @@ def ring(cx, y, hw, zb, zt, n=20, e=2.6, eb=None):
         pts.append((cx + hw * math.copysign(abs(c) ** (2 / ex), c), y, zc + hh * math.copysign(abs(s) ** (2 / ex), s)))
     return pts
 
+def crease(o, n, lines=(), rings=(), k=0.8):
+    # 로프트 몸통에 꺾이는 선: lines = 앞뒤로 긴 선(단면 점 번호), rings = 둘레 선(단면 번호)
+    me = o.data; at = me.attributes.get('crease_edge') or me.attributes.new('crease_edge', 'FLOAT', 'EDGE')
+    for e in me.edges:
+        a, b = sorted(e.vertices)
+        if a % n == b % n and b - a == n and a % n in lines: at.data[e.index].value = k
+        elif a // n == b // n and a // n in rings: at.data[e.index].value = k
+
+def sharpen(objs, deg=27):
+    # 꺾인 곳은 빛이 딱 끊기게 (나머지는 매끈하게)
+    for o in objs:
+        if o.type == 'MESH' and o.name.split('.')[0].split('_')[0] in SHARP: o.data.set_sharp_from_angle(angle=math.radians(deg))
+SHARP = {'body', 'glass', 'tub', 'airbox', 'pod'}
+
+def fold(r, f=1.07):
+    # 위쪽 두 모서리를 살짝 밖으로 당겨 각을 세운다
+    n = len(r); r = list(r); zc = (r[n // 4][2] + r[3 * n // 4][2]) / 2; cx = (r[0][0] + r[n // 2][0]) / 2
+    for i in (n // 8, 3 * n // 8): x, y, z = r[i]; r[i] = (cx + (x - cx) * f, y, zc + (z - zc) * f)
+    return r
+
 def loft(name, rings, m, ss=1, smooth=True):
     n = len(rings[0]); V = [p for r in rings for p in r]; F = []
     for k in range(len(rings) - 1):
@@ -166,13 +186,13 @@ TUB = [(3.06, .05, .13, .21, 2.2), (2.9, .09, .13, .28, 2.4), (2.55, .13, .15, .
        (1.75, .19, .21, .53, 2.8), (1.35, .23, .19, .59, 3.0), (1.0, .29, .15, .64, 3.2), (0.65, .35, .12, .67, 3.4),
        (0.25, .39, .12, .67, 3.4), (-0.15, .39, .12, .66, 3.4), (-0.55, .35, .13, .69, 3.2), (-0.95, .28, .15, .66, 3.0),
        (-1.35, .2, .19, .58, 2.8), (-1.72, .13, .24, .5, 2.6), (-1.98, .09, .27, .45, 2.4)]
-loft('tub', [ring(0, y, hw, zb, zt, 24, e, 6) for y, hw, zb, zt, e in TUB], 'paint', ss=1)
+crease(loft('tub', [fold(ring(0, y, hw, zb, zt, 24, e, 6)) for y, hw, zb, zt, e in TUB], 'paint', ss=2), 24, (3, 9), (), 0.85)
 # 운전석 구멍
 sphere('cockpit', (0, 0.22, 0.655), (0.25, 0.42, 0.05), 'dark')
 box('cockpit_rim', (0, 0.62, 0.68), (0.34, 0.06, 0.04), 'carbon', (0.3, 0, 0))
 # 공기 흡입구(머리 뒤) + 상어 지느러미
 AIR = [(-0.02, .13, .6, 1.08, 2.6), (-0.3, .16, .58, 1.04, 2.6), (-0.75, .13, .58, .9, 2.6), (-1.25, .08, .52, .72, 2.4), (-1.6, .04, .48, .6, 2.2)]
-loft('airbox', [ring(0, y, hw, zb, zt, 16, e) for y, hw, zb, zt, e in AIR], 'paint', ss=1)
+crease(loft('airbox', [fold(ring(0, y, hw, zb, zt, 16, e)) for y, hw, zb, zt, e in AIR], 'paint', ss=2), 16, (2, 6), (), 0.8)
 sphere('intake', (0, 0.0, 0.97), (0.085, 0.03, 0.07), 'dark')
 box('tcam', (0, -0.16, 1.0), (0.09, 0.06, 0.045), 'carbon')
 prism('fin', [(-0.5, 0.95), (-0.62, 1.0), (-1.72, 0.7), (-1.62, 0.56), (-1.2, 0.66)], 'x', 0, 0.012, 'paint')
@@ -181,7 +201,7 @@ prism('fin', [(-0.5, 0.95), (-0.62, 1.0), (-1.72, 0.7), (-1.62, 0.56), (-1.2, 0.
 for s in (-1, 1):
     SP = [(0.98, .58, .18, .32, .56), (0.85, .6, .24, .24, .59), (0.45, .6, .26, .2, .58), (-0.05, .55, .23, .18, .52),
           (-0.55, .45, .15, .15, .46), (-0.95, .36, .09, .15, .38), (-1.25, .3, .05, .16, .3)]
-    loft('pod', [ring(s * cx, y, hw, zb, zt, 16, 5, 1.8) for y, cx, hw, zb, zt in SP], 'paint', ss=1)
+    crease(loft('pod', [fold(ring(s * cx, y, hw, zb, zt, 16, 5, 1.8), 1.04) for y, cx, hw, zb, zt in SP], 'paint', ss=2), 16, (2, 6), (1,), 0.85)
     sphere('inlet', (s * 0.58, 0.99, 0.46), (0.15, 0.025, 0.07), 'dark')
     # 거울
     tube('mstalk', [(s * 0.5, 0.62, 0.56), (s * 0.58, 0.6, 0.7), (s * 0.62, 0.58, 0.76)], 0.012, 'carbon', 6)

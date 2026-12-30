@@ -62,6 +62,20 @@ def ring(cx, y, hw, zb, zt, n=20, e=2.6, eb=None):
         pts.append((cx + hw * math.copysign(abs(c) ** (2 / ex), c), y, zc + hh * math.copysign(abs(s) ** (2 / ex), s)))
     return pts
 
+def crease(o, n, lines=(), rings=(), k=0.8):
+    # 로프트 몸통에 꺾이는 선: lines = 앞뒤로 긴 선(단면 점 번호), rings = 둘레 선(단면 번호)
+    me = o.data; at = me.attributes.get('crease_edge') or me.attributes.new('crease_edge', 'FLOAT', 'EDGE')
+    for e in me.edges:
+        a, b = sorted(e.vertices)
+        if a % n == b % n and b - a == n and a % n in lines: at.data[e.index].value = k
+        elif a // n == b // n and a // n in rings: at.data[e.index].value = k
+
+def sharpen(objs, deg=27):
+    # 꺾인 곳은 빛이 딱 끊기게 (나머지는 매끈하게)
+    for o in objs:
+        if o.type == 'MESH' and o.name.split('.')[0].split('_')[0] in SHARP: o.data.set_sharp_from_angle(angle=math.radians(deg))
+SHARP = {'body', 'glass', 'tub', 'airbox', 'pod'}
+
 def loft(name, rings, m, ss=1, smooth=True):
     n = len(rings[0]); V = [p for r in rings for p in r]; F = []
     for k in range(len(rings) - 1):
@@ -263,6 +277,7 @@ def mirror(x, y, z, s, size=1.0, m='paint'):
     box('mglass', (x, y - .058 * size, z), (0.13 * size, 0.008, 0.07 * size), 'glass')
 
 def save_and_render(views):
+    sharpen(col.objects)
     bpy.context.view_layer.update()
     dg = bpy.context.evaluated_depsgraph_get()
     tris = sum(len(o.evaluated_get(dg).to_mesh().loop_triangles) for o in col.objects if o.type == 'MESH')

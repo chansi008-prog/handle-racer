@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-const VERSION = '4.0'; // 바꿀 때마다 올리기 (index.html, controller.html, controller.js도 같이)
+const VERSION = '4.1'; // 바꿀 때마다 올리기 (index.html, controller.html, controller.js도 같이)
 // 새 버전이 올라왔는데 폰·태블릿이 예전 파일을 기억하고 있으면 한 번 새로 받아온다
 fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then((j) => {
   if (!j?.v || j.v === VERSION) return;
@@ -8,7 +8,9 @@ fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json(
   u.searchParams.set('u', j.v); location.replace(u.toString());
 }).catch(() => {});
 import { createMusic } from './music.js?v=3.9'; // 음악을 바꾸면 이 v도 올리기
-import { patchFog, makeSky, weatherSky, detail, makeTerrain, makeForest, setupShadow, castStatic, SUN_DIR } from './depth.js?v=4.0';
+import { patchFog, makeSky, weatherSky, detail, makeTerrain, makeForest, setupShadow, castStatic, SUN_DIR } from './depth.js?v=4.1';
+import { glossy, glossLand, glossWeather, makeSmoke, makeSpeedBlur, aboveBlur } from './fx.js?v=4.1';
+import { createEngine } from './engine.js?v=4.1';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
@@ -1027,7 +1029,7 @@ const cockpit = new THREE.Group(); rig.add(cockpit);
 {
   const dark = new THREE.MeshStandardMaterial({ color: '#23272f', roughness: 0.85 });
   const darker = new THREE.MeshStandardMaterial({ color: '#15181d', roughness: 0.9 });
-  const paint = new THREE.MeshStandardMaterial({ color: '#d8261b', roughness: 0.3, metalness: 0.35 });
+  const paint = glossy(new THREE.MeshStandardMaterial({ color: '#d8261b', roughness: 0.3, metalness: 0.25 }), 0.06, 0.2);
   // 보닛
   const hood = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.1, 2.2), paint);
   hood.position.set(0, 0.8, -2.25); hood.rotation.x = 0.04; cockpit.add(hood);
@@ -1155,6 +1157,7 @@ const trimMat = new THREE.MeshStandardMaterial({ color: '#16191f', roughness: 0.
 const glassMat = new THREE.MeshStandardMaterial({ color: '#1e2c3d', roughness: 0.08, metalness: 0.6 });
 const whiteMat = new THREE.MeshStandardMaterial({ color: '#f4f4f4', roughness: 0.4 });
 const plateMat = new THREE.MeshLambertMaterial({ color: '#f2f2e6' });
+glossy(chromeMat, 0.6, 0.35); glossy(rimMat, 0.35, 0.4); glossy(glassMat, 0.22, 0.7);
 const SHARED = new Set([tireMat, lampMat, tailMat, chromeMat, rimMat, trimMat, glassMat, whiteMat, plateMat]);
 const numTex = {};
 function numberTex(n) { // 문짝 번호판
@@ -1262,7 +1265,7 @@ function lathe(pts, seg = 24) {
 // 부품을 모아 재질별로 한 덩어리로 합친다 (차가 많아도 가볍게)
 function buildCar(g, color, ghost, shape) {
   const paint = ghost ? new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.33, depthWrite: false })
-    : new THREE.MeshStandardMaterial({ color, roughness: 0.28, metalness: 0.4 });
+    : glossy(new THREE.MeshStandardMaterial({ color, roughness: 0.28, metalness: 0.25 }), 0.1, 0.65);
   const parts = new Map();
   const add = (geo, mat, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0) => {
     if (ghost && mat !== paint) { if (mat === tireMat || mat === glassMat) mat = paint; else return; }
@@ -1651,6 +1654,7 @@ if (TRK.snow) { // 설원: 비 대신 함박눈, 하늘은 더 맑고 차갑게
 if (TRK.volcano) { // 화산: 붉은 기운이 도는 뿌연 하늘
   Object.assign(WX[0], { name: '🌋 맑음', top: '#4c5f86', bot: '#e0ab8c', mt: '#7a6262', cloud: '#a08a84' }); Object.assign(WX[1], { top: '#5b5254', bot: '#a8948c', mt: '#6a5a58' });
 }
+glossLand(TRK.snow ? '#c3d0de' : TRK.volcano ? '#4a3430' : TRK.desert ? '#b98d58' : TRK.city ? '#6d7480' : TRK.autumn ? '#a5552a' : '#46643a');
 let wx = 0, wGrip = 1, wxRandom = store.get('hr-wxrand', true);
 const headL = new THREE.SpotLight('#fff3d0', 0, 160, 0.55, 0.6, 1);
 headL.position.set(0, 0.9, -3.6); rig.add(headL); rig.add(headL.target); headL.target.position.set(0, 0, -24);
@@ -1689,7 +1693,7 @@ function rainAt(cx, cz) { // 카메라 둘레로 감싸기 (빗줄기는 세상�
 }
 function applyWeather(i, party = false) {
   wx = i; const w = WX[i];
-  weatherSky(scene.userData.sky, w);
+  weatherSky(scene.userData.sky, w); glossWeather(w);
   scene.background.set(w.bot); scene.fog.color.set(w.bot); scene.fog.near = w.fog[0]; scene.fog.far = w.fog[1];
   hemi.intensity = w.night && party ? 0.55 : w.hemi; sun.intensity = w.sun; sun.color.set(w.sunC);
   SUN_DIR.set(...(w.sunPos || [-300, 330, 200])).normalize(); sun.position.copy(sun.target.position).addScaledVector(SUN_DIR, 1300); renderer.shadowMap.needsUpdate = true;
@@ -1888,13 +1892,7 @@ function unlockAudio() {
   if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
   try {
     ac = new (window.AudioContext || window.webkitAudioContext)();
-    const o1 = ac.createOscillator(), o2 = ac.createOscillator(); o1.type = 'sawtooth'; o2.type = 'square';
-    const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 700; lp.Q.value = 3;
-    const gain = ac.createGain(); gain.gain.value = 0;
-    const g2 = ac.createGain(); g2.gain.value = 0.35;
-    o1.connect(lp); o2.connect(g2); g2.connect(lp); lp.connect(gain); gain.connect(ac.destination);
-    o1.start(); o2.start();
-    eng = { o1, o2, lp, gain };
+    eng = { mine: createEngine(ac, ac.destination), near: createEngine(ac, ac.destination) };
     try { music = createMusic(ac); music.volume(musicOn ? MUSIC_VOL : 0); } catch {}
     // 잡음 (관중 함성·빗소리)
     const buf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), d = buf.getChannelData(0);
@@ -1909,6 +1907,9 @@ function unlockAudio() {
     const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1800;
     const rainG = ac.createGain(); rainG.gain.value = 0;
     noiseSrc().connect(hp); hp.connect(rainG); rainG.connect(ac.destination);
+    // 바람·노면 소리: 빠를수록 커지고, 길 밖에서는 낮게 우르릉
+    const wF = ac.createBiquadFilter(), windG = ac.createGain(); wF.type = 'bandpass'; wF.frequency.value = 400; wF.Q.value = 0.5; windG.gain.value = 0;
+    noiseSrc().connect(wF); wF.connect(windG); windG.connect(ac.destination);
     // 타이어 끼익: 고무가 아스팔트에 끌리는 소리 = 잡음을 아주 좁은 대역 여러 개(배음)로 걸러 '끼이익' 음을 만들고,
     // 음높이가 불규칙하게 흔들리고(떨림), 소리 크기가 빠르게 떨리게(드르륵) 한다
     const sqIn = noiseSrc();
@@ -1927,7 +1928,7 @@ function unlockAudio() {
       const gg = ac.createGain(); gg.gain.value = g;
       sqIn.connect(b); b.connect(gg); gg.connect(sqG); wobG.connect(b.detune); sqF.push([b, f]);
     }
-    Object.assign(eng, { crowdG, bp, rainG, sqG, sqF });
+    Object.assign(eng, { wF, windG, crowdG, bp, rainG, sqG, sqF });
   } catch { ac = null; }
 }
 function crowdSound(near, excite) {
@@ -1945,13 +1946,35 @@ function squealSound(level, v) {
   const k = 0.9 + Math.min(1, level) * 0.16 + Math.min(1, v / 60) * 0.06; // 세게 미끄러질수록·빠를수록 살짝 높게
   for (const [b, f] of eng.sqF) b.frequency.setTargetAtTime(f * k, t, 0.12);
 }
-function engineSound(rpm, throttle, on) {
-  if (!eng) return;
-  const t = ac.currentTime, f = 42 + rpm * 120;
-  eng.o1.frequency.setTargetAtTime(f, t, 0.03);
-  eng.o2.frequency.setTargetAtTime(f / 2, t, 0.03);
-  eng.lp.frequency.setTargetAtTime(500 + throttle * 900 + rpm * 500, t, 0.05);
-  eng.gain.gain.setTargetAtTime(on ? 0.05 + throttle * 0.07 : 0, t, 0.08);
+const ENG_VOL = 0.13;
+// 소리용 회전수: 변속하면 실제 차처럼 조금만 떨어진다 (계기판 눈금은 rpmOf 그대로)
+function revOf(v) { const x = (rpmOf(v) - 0.3) / 0.7; return gearOf(v) === 1 ? 0.06 + 0.94 * x : 0.5 + 0.5 * x; }
+let blipT = -1, nearCar = null, nearD = 0;
+function engineSound(c, gas, on, rev = null) {
+  if (!eng?.mine) return;
+  const t = ac.currentTime;
+  if (blipT >= 0) return; // 차고에서 소리 들려주는 중
+  eng.mine.set(on ? c.shape : 0, on ? rev ?? revOf(c.v) : 0, gas ? 1 : 0, on ? ENG_VOL * (viewOut ? 1 : 0.85) : 0);
+  if (eng.windG) {
+    const off = on && Math.abs(c.lat) > HALF + CURB, k = on ? Math.min(1, c.v / 58) : 0;
+    eng.windG.gain.setTargetAtTime(off ? 0.12 * Math.min(1, c.v / 15) : 0.05 * k * k, t, 0.15); eng.wF.frequency.setTargetAtTime(off ? 130 : 350 + 500 * k, t, 0.15);
+  }
+  // 가장 가까운 상대 차: 다가오면 커지고, 지나가면 음이 낮아진다
+  let best = null, bd = 45;
+  if (on) for (const o of cars) { if (o === c || o.v < 1) continue; const d = Math.hypot(o.x - c.x, o.z - c.z) * (o === nearCar ? 0.8 : 1); if (d < bd) { bd = d; best = o; } }
+  if (!best) { eng.near.set(0, 0, 0, 0); nearCar = null; return; }
+  const d = Math.hypot(best.x - c.x, best.z - c.z), dv = best === nearCar ? clamp((d - nearD) * 60, -40, 40) : 0; nearCar = best; nearD = d;
+  eng.near.set(best.shape || 0, revOf(best.v), 1, ENG_VOL * 0.6 * (1 - Math.min(1, d / 45)) ** 1.5, clamp(1 - dv / 340, 0.88, 1.12));
+}
+// 차고에서 차를 고르면 '부웅' 하고 그 차 소리를 들려준다
+function engineBlip(shape) {
+  if (!eng?.mine) return;
+  clearInterval(blipT); const t0 = performance.now();
+  blipT = setInterval(() => {
+    const t = (performance.now() - t0) / 1000, up = t < 0.55 ? t / 0.55 : t < 0.95 ? 1 - (t - 0.55) / 0.4 * 0.6 : t < 1.6 ? 0.4 + (t - 0.95) / 0.65 * 0.6 : Math.max(0.03, 1 - (t - 1.6) / 0.7);
+    if (t > 2.6 || (state !== 'home')) { clearInterval(blipT); blipT = -1; eng.mine.set(shape, 0, 0, 0); return; }
+    eng.mine.set(shape, up * 0.92, t < 0.55 || (t > 0.95 && t < 1.6) ? 1 : 0, ENG_VOL * 1.1);
+  }, 25);
 }
 function beep(freq, dur = 0.18, vol = 0.12) {
   if (!ac) return;
@@ -2636,7 +2659,7 @@ function openGarage() {
     gar = { r, sc, cam, car, t: 0 };
     $('gShapes').innerHTML = SHAPES.map((x, i) => `<button data-i="${i}"><b>${x.icon}</b>${x.name}</button>`).join('');
     $('gColors').innerHTML = CAR_COLORS.map((c) => `<button data-c="${c}" style="background:${c}" aria-label="색"></button>`).join('');
-    for (const b of $('gShapes').querySelectorAll('button')) b.onclick = () => { myShape = +b.dataset.i; garageSync(); };
+    for (const b of $('gShapes').querySelectorAll('button')) b.onclick = () => { myShape = +b.dataset.i; garageSync(); engineBlip(myShape); };
     for (const b of $('gColors').querySelectorAll('button')) b.onclick = () => { myColor = b.dataset.c; garageSync(); };
     for (const b of $('gView').querySelectorAll('button')) b.onclick = () => { viewOut = b.dataset.v === '1'; garageSync(); };
   }
@@ -3022,7 +3045,7 @@ function pLayout(n, W, H) {
   return out;
 }
 function partyFrame(dt) {
-  engineSound(0, 0, false); squealSound(0, 0); weatherSound(true);
+  engineSound(me, false, false); squealSound(0, 0); weatherSound(true);
   myMesh.visible = false; cockpit.visible = false;
   const humans = cars.filter((c) => c.human).sort((a, b) => a.pe.slot - b.pe.slot);
   for (const c of cars) if (c.mesh) poseMesh(c.mesh, c);
@@ -3322,6 +3345,23 @@ function poseMesh(m, c) {
   m.position.set(c.x, 0, c.z); m.rotation.y = c.h;
   const b = m.userData.body; if (b) { b.rotation.y = -c.da; b.rotation.z = clamp(c.lgS, -1, 1) * 0.045; }
 }
+// 타이어 연기 (길 밖에서는 흙먼지·눈가루)
+const smoke = makeSmoke(scene), blur = makeSpeedBlur(renderer, scene);
+aboveBlur(cockpit); aboveBlur(myMesh);
+const DUST = TRK.snow ? '#eef4fa' : TRK.volcano ? '#5d4a44' : TRK.desert ? '#cfa873' : '#a08a62';
+function smokeStep(dt) {
+  if (state === 'race') for (const c of cars) {
+    const off = Math.abs(c.lat) > HALF + CURB, s = off ? (c.v > 8 ? 0.5 : 0) : c.v > 9 ? Math.min(1, Math.max(c.slip * 1.6, (Math.abs(c.lgS) - 0.86) * 4)) : 0;
+    if (s <= 0.12 || (!c.me && Math.hypot(c.x - rig.position.x, c.z - rig.position.z) > 120 && mode !== 'party')) { c.smk = 0; continue; }
+    c.smk = (c.smk || 0) + dt * (14 + 22 * s);
+    const h = c.h - c.da, sx = Math.cos(h), sz = -Math.sin(h), fx = -Math.sin(h), fz = -Math.cos(h);
+    while (c.smk > 1) {
+      c.smk--; c.smS = -(c.smS || 1); const b = 1.35 + Math.random() * c.v * dt;
+      smoke.puff(c.x + sx * 0.8 * c.smS - fx * b, c.z + sz * 0.8 * c.smS - fz * b, fx * c.v * 0.22, fz * c.v * 0.22, off ? DUST : '#eceef0', (0.32 + 0.43 * s) * (WX[wx].rain && !off ? 0.5 : 1));
+    }
+  }
+  smoke.step(dt, WX[wx]);
+}
 let homeT = 0, last = performance.now(), gaugeT = 0, miniT = 0, deltaT = 0, lastGear = 1, mirrorFlip = 0;
 function resize() {
   renderer.setSize(VW(), VH(), false);
@@ -3343,6 +3383,8 @@ function frame(now) {
   for (const f of TICK) f(dt);
   if (scene.userData.sea) { scene.userData.sea.offset.x = (now * 0.0000022) % 1; scene.userData.sea.offset.y = (now * 0.0000013) % 1; }
   const { gas: gasOn, brake: brakeOn } = step(dt);
+  if (state === 'home') smoke.clear(); else if (state !== 'paused') smokeStep(dt);
+  blur.mesh.visible = false;
   if (podium.on) {
     podium.frame(dt);
     scene.userData.sky.position.copy(rig.position); stars.position.copy(rig.position);
@@ -3409,7 +3451,7 @@ function frame(now) {
 
   gaugeT -= dt;
   if (gaugeT <= 0) { gaugeT = 1 / 20; drawGauge(Math.round(me.v * 3.6), gearOf(me.v), rpmOf(me.v)); }
-  engineSound(rpmOf(me.v) + (state === 'lights' && gasOn ? 0.5 : 0), gasOn ? 1 : 0, state !== 'home' && state !== 'paused');
+  engineSound(me, gasOn, state !== 'home' && state !== 'paused', state === 'lights' ? (gasOn ? 0.62 + 0.05 * Math.sin(now * 0.02) : 0.05) : null);
 
   if (state !== 'home') {
     const lapN = mode === 'online' ? onRace?.laps || LAPS : mode === 'race' ? RACE_LAPS : LAPS, lapNo = Math.min(me.laps.length + 1, lapN);
@@ -3447,12 +3489,13 @@ function frame(now) {
   if (state !== 'home' && !viewOut && (mirrorFlip ^= 1)) {
     renderer.setRenderTarget(mirrorRT); renderer.render(scene, mirrorCam); renderer.setRenderTarget(null);
   }
+  if (state === 'race') blur.set(me.v, viewOut ? 0.22 : 0.06, dt);
   renderer.render(scene, camera);
 }
 requestAnimationFrame(frame);
 
 // 테스트용
-window.__game = { THREE, makeCarMesh,
+window.__game = { THREE, createEngine, revOf, get eng() { return eng; }, get ac() { return ac; }, smoke, blur, makeCarMesh,
   me, get on() { return on; }, onlineOpen, onlineJoin, onlineCreate, onlineGo,
   get cars() { return cars; }, get state() { return state; }, get mode() { return mode; }, get ghost() { return ghost; },
   get raceT() { return raceT; }, P, T, R, N, VT, ghostMesh, camera, renderer, scene,
